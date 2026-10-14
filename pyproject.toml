@@ -58,3 +58,8 @@ select = [
     "UP",  # pyupgrade
 ]
 ignore = []
+
+[tool.pyrefly]
+python-version = "3.11"
+search-path = ["src"]
+site-package-path = [".venv/Lib/site-packages"]

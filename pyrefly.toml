@@ -1,0 +1,6 @@
+# Pyrefly Configuration for ARGUS AI
+# Configures module search paths for Meta's Pyrefly type checker & language server
+
+python-version = "3.11"
+search-path = ["src"]
+site-package-path = [".venv/Lib/site-packages"]
