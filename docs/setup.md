@@ -86,6 +86,19 @@ pytest -v
 ruff check .
 
 # Check code formatting
-ruff format --check .
 ```
-Expected output: All 18 unit tests pass in `< 0.2s` with 0 warnings or errors.
+Expected output: All 30 unit tests pass with 0 warnings or errors.
+
+---
+
+## 5. Running the Destination Simulator
+To start the standalone Controlled Destination Simulator:
+```bash
+python scripts/run_destination.py --host 127.0.0.1 --port 8081
+```
+Endpoints exposed:
+- `GET http://127.0.0.1:8081/health` (Health monitoring)
+- `POST http://127.0.0.1:8081/destination/synthetic` (Accepts test requests with `X-ARGUS-Request-ID`)
+- `GET http://127.0.0.1:8081/destination/receipts/{request_id}` (Independent receipt lookup)
+- `POST http://127.0.0.1:8081/destination/reset` (Test-mode receipt cleanup)
+

@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 1 — Repository and Development Foundation
+- **Current Phase**: Phase 2 — Controlled Destination and Receipt Log
 - **Current Status**: Awaiting Owner Review
-- **Repository Branch**: `phase-01-repo-foundation`
-- **Baseline LOC**: 120 LOC (src/argus_ai)
+- **Repository Branch**: `phase-02-destination-simulator`
+- **Baseline LOC**: ~550 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -26,7 +26,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 |---|---|---|---|---|---|---|
 | **0** | **Workspace Audit and Charter** | Tier 1 | None | 2026-10-15 | **Awaiting Owner Review** | Baseline inspected; charter, risks, tracker, blueprint copy, AGENTS.md created; 0 LOC app code. |
 | **1** | Repository & Dev Foundation | Tier 1 | Phase 0 | 2026-10-17 | **Awaiting Owner Review** | Clean setup follows README; 18/18 tests pass; secrets ignored & redacted; D1 resolved (Python 3.11.7); 0 later-phase features. |
-| **2** | Controlled Destination & Receipt Log | Tier 1 | Phase 1 | 2026-10-19 | Pending | Destination simulator running; independent receipt log; direct receipt & absent receipt tests pass. |
+| **2** | Controlled Destination & Receipt Log | Tier 1 | Phase 1 | 2026-10-19 | **Awaiting Owner Review** | Independent destination simulator operational; receipts store SHA256 only; reset test-only protected; positive control absence helper verified (30/30 tests pass). |
 | **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | Pending | FastAPI app with Pydantic contracts; transient content handling; health/analysis schema tests pass. |
 | **4** | Detector Library & Policy Config | Tier 1 | Phase 3 | 2026-10-23 | Pending | Deterministic regex/pattern detectors; linear-time ReDoS tests; policy loader & validator tests pass. |
 | **5** | Content Inspection Agent | Tier 1 | Phase 4 | 2026-10-25 | Pending | Content Agent returns structured findings; redaction works; bounded execution tests pass. |
@@ -57,7 +57,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **D3** | **Failure Policy** for incomplete analysis / API outage | Phase 4 config, used Phase 8/11 | Security test default: **Fail-Closed** (refuses in-scope traffic when analysis is unavailable). Production configurable: Fail-Open vs Fail-Closed. | **Pending Owner Confirmation** (Test policy: fail-closed) |
 | **D4** | **Risk Rubric** (0-100 weights, level cutoffs) & WARN/ESCALATE thresholds | Phase 7 (before coding) | Propose: 0–39 LOW, 40–69 MEDIUM (WARN), 70–89 HIGH (ESCALATE), 90–100 CRITICAL (score alone never causes BLOCK; BLOCK requires mandatory policy rule). | **Pending** (To be proposed in Phase 7) |
 | **D5** | **WARN / ESCALATE Enforcement Defaults** | Before Phase 11 coding | Blueprint recommendation: <br>- `WARN`: forward to destination + flag in audit + add `X-ARGUS-Warning` header (`forwarded_with_warning`).<br>- `ESCALATE`: hold / do not forward + return "held for review" response (`escalated`). | **Proposed: Blueprint defaults** (Awaiting Owner confirmation) |
-| **D6** | **Header Names** (Request ID & pseudonymous session) | Phase 2 (ID), Phase 11 (session) | Proposed: `X-ARGUS-Request-ID` and `X-ARGUS-Session-ID`. | **Proposed: X-ARGUS-Request-ID** (Awaiting Owner confirmation) |
+| **D6** | **Header Names** (Request ID & pseudonymous session) | Phase 2 (ID), Phase 11 (session) | Request ID: `X-ARGUS-Request-ID`; Session ID: `X-ARGUS-Session-ID`. | **Resolved: Request ID is 'X-ARGUS-Request-ID'; Session ID is 'X-ARGUS-Session-ID'** |
 | **D7** | **Retention Period / Deletion Rule** for synthetic test data | Phase 14 | Proposed: Test run database reset endpoint (`/api/test/reset`) enabled only in `ENVIRONMENT=test`; 30-day retention default in non-test mode. | **Pending** (To be resolved in Phase 14) |
 | **D8** | **Behavior on Audit Database Write Failure** | Phase 14 | Propose: Log error to local rotating emergency JSONL log; still execute enforcement; return 500 error in API if configured. | **Pending** (To be resolved in Phase 14) |
 | **D9** | **Admin Authentication Approach** | Phase 14 / Phase 17 | Static admin API key (`ARGUS_ADMIN_KEY`) loaded from environment for Tier 1. Role-based access control deferred to Tier 2 (Phase 18). | **Proposed: Static API Key from env** (Awaiting Owner confirmation) |

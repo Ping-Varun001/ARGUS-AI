@@ -69,14 +69,30 @@ ruff format .
 - `test_request_id_filter_context`: Verifies `RequestIdFilter` injects correlation request ID from `ContextVar`, defaulting to `"-"` when unset.
 - `test_configure_logging_integration`: Verifies root and `argus_ai` loggers initialize cleanly with UTC formatter and stream handler.
 
+### C. Destination Simulator & Enforcement Proof (`tests/unit/test_destination_simulator.py`)
+- `test_health_check`: Asserts destination health endpoint returns 200 and healthy status.
+- `test_direct_receipt_success`: Asserts synthetic request with `X-ARGUS-Request-ID` is stored with SHA256 and retrievable via lookup.
+- `test_missing_request_id_returns_400`: Asserts request lacking the header is rejected with HTTP 400.
+- `test_lookup_unknown_id_returns_404`: Asserts querying an unknown request ID returns HTTP 404.
+- `test_raw_payload_not_stored`: Asserts raw sensitive body text never appears in receipt models, repr, or strings (only SHA256 and size exist).
+- `test_sensitive_headers_redacted_in_receipt`: Asserts Authorization, Cookie, and API tokens in incoming headers are scrubbed before storage.
+- `test_duplicate_request_id_updates_receipt`: Asserts repeated request IDs update stored records cleanly.
+- `test_reset_store_permitted_in_test_mode`: Asserts store reset succeeds when test mode is enabled.
+- `test_reset_store_forbidden_outside_test_mode`: Asserts store reset returns HTTP 403 Forbidden outside test mode.
+- `test_positive_control_confirmed_absent`: Asserts `verify_absence_with_positive_control()` returns `CONFIRMED_ABSENT` after positive control ping arrives and settle polling elapses.
+- `test_positive_control_detects_received_request`: Asserts helper returns `RECEIVED` if target request arrived at destination.
+- `test_positive_control_inconclusive_when_destination_dead`: Asserts helper returns `INCONCLUSIVE` (never `CONFIRMED_ABSENT`) when destination is unreachable or down.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 1 | Notes |
+| Command / Capability | Status in Phase 2 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (18/18) | Tests configuration validation and credential redaction. |
+| `pytest -v` (Unit tests) | **Executed & Passing** (30/30) | Tests config, safe logging, destination simulator, and positive control. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, and bugbear rules. |
+| `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `mitmproxy` proxy commands | **Untested (Deferred)** | Proxy adapter implementation begins in Phase 10. |
-| `fastapi` analysis API | **Untested (Deferred)** | API endpoints implementation begins in Phase 3. |
+| `fastapi` analysis API | **Untested (Deferred)** | Core Analysis API endpoints implementation begins in Phase 3. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
+
