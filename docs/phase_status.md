@@ -24,7 +24,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 
 | Phase | Name | Tier | Dependencies | Target Date | Status | Exit Gate Summary |
 |---|---|---|---|---|---|---|
-| **0** | **Workspace Audit and Charter** | Tier 1 | None | 2026-10-15 | **Awaiting Owner Review** | Baseline inspected; charter, risks, tracker, blueprint copy, AGENTS/CLAUDE created; 0 LOC app code. |
+| **0** | **Workspace Audit and Charter** | Tier 1 | None | 2026-10-15 | **Awaiting Owner Review** | Baseline inspected; charter, risks, tracker, blueprint copy, AGENTS.md created; 0 LOC app code. |
 | **1** | Repository & Dev Foundation | Tier 1 | Phase 0 | 2026-10-17 | Pending | Clean setup works; pinned virtualenv; config validation & secret redaction tests pass. |
 | **2** | Controlled Destination & Receipt Log | Tier 1 | Phase 1 | 2026-10-19 | Pending | Destination simulator running; independent receipt log; direct receipt & absent receipt tests pass. |
 | **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | Pending | FastAPI app with Pydantic contracts; transient content handling; health/analysis schema tests pass. |
