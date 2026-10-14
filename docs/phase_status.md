@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 0 — Workspace Audit and Charter
+- **Current Phase**: Phase 1 — Repository and Development Foundation
 - **Current Status**: Awaiting Owner Review
-- **Repository Branch**: `phase-00-workspace-audit`
-- **Baseline LOC**: 0 LOC (Application code)
+- **Repository Branch**: `phase-01-repo-foundation`
+- **Baseline LOC**: 120 LOC (src/argus_ai)
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -25,7 +25,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | Phase | Name | Tier | Dependencies | Target Date | Status | Exit Gate Summary |
 |---|---|---|---|---|---|---|
 | **0** | **Workspace Audit and Charter** | Tier 1 | None | 2026-10-15 | **Awaiting Owner Review** | Baseline inspected; charter, risks, tracker, blueprint copy, AGENTS.md created; 0 LOC app code. |
-| **1** | Repository & Dev Foundation | Tier 1 | Phase 0 | 2026-10-17 | Pending | Clean setup works; pinned virtualenv; config validation & secret redaction tests pass. |
+| **1** | Repository & Dev Foundation | Tier 1 | Phase 0 | 2026-10-17 | **Awaiting Owner Review** | Clean setup follows README; 18/18 tests pass; secrets ignored & redacted; D1 resolved (Python 3.11.7); 0 later-phase features. |
 | **2** | Controlled Destination & Receipt Log | Tier 1 | Phase 1 | 2026-10-19 | Pending | Destination simulator running; independent receipt log; direct receipt & absent receipt tests pass. |
 | **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | Pending | FastAPI app with Pydantic contracts; transient content handling; health/analysis schema tests pass. |
 | **4** | Detector Library & Policy Config | Tier 1 | Phase 3 | 2026-10-23 | Pending | Deterministic regex/pattern detectors; linear-time ReDoS tests; policy loader & validator tests pass. |
@@ -52,7 +52,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 
 | Decision ID | Topic | When Needed | Proposed Value / Options | Current Answer / Status |
 |---|---|---|---|---|
-| **D1** | **Python Version** (mitmproxy-compatible) | Phase 1 | Python 3.11.7 (detected on system, fully supported by mitmproxy 10.x/11.x and dependencies) | **Proposed: Python 3.11.7** (Awaiting Owner sign-off) |
+| **D1** | **Python Version** (mitmproxy-compatible) | Phase 1 | Python 3.11.7 (detected on system, fully supported by mitmproxy 10.x/11.x and dependencies) | **Resolved: Python 3.11.7** (mitmproxy 10/11 compatible, all pinned dependencies verified) |
 | **D2** | **Inspection Policy** (decision per `inspection_status` x destination class) | Before Phase 4 completes | Matrix mapping `(inspection_status, destination_class)` to policy outcome (e.g., `metadata_only` to untrusted destination = `ESCALATE` or `BLOCK`) | **Pending** (To be specified before Phase 4) |
 | **D3** | **Failure Policy** for incomplete analysis / API outage | Phase 4 config, used Phase 8/11 | Security test default: **Fail-Closed** (refuses in-scope traffic when analysis is unavailable). Production configurable: Fail-Open vs Fail-Closed. | **Pending Owner Confirmation** (Test policy: fail-closed) |
 | **D4** | **Risk Rubric** (0-100 weights, level cutoffs) & WARN/ESCALATE thresholds | Phase 7 (before coding) | Propose: 0–39 LOW, 40–69 MEDIUM (WARN), 70–89 HIGH (ESCALATE), 90–100 CRITICAL (score alone never causes BLOCK; BLOCK requires mandatory policy rule). | **Pending** (To be proposed in Phase 7) |
@@ -73,13 +73,13 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | `docs/assumptions_and_risks.md` | Phase 0 | Created (Phase 0) |
 | `docs/phase_status.md` | Phase 0 | Created (Phase 0) |
 | `docs/blueprint.md` | Phase 0 | Created (Phase 0, verbatim copy verified) |
-| `docs/setup.md` | Phase 1 | Pending Phase 1 |
-| `docs/testing.md` | Phase 1 | Pending Phase 1 |
+| `docs/setup.md` | Phase 1 | Created (Phase 1) |
+| `docs/testing.md` | Phase 1 | Created (Phase 1) |
 | `docs/architecture.md` | Phase 3 | Pending Phase 3 |
 | `docs/data_flow.md` | Phase 3 | Pending Phase 3 |
 | `docs/threat_model.md` | Phase 4 | Pending Phase 4 |
 | `docs/policies.md` | Phase 4 (extended Phase 18) | Pending Phase 4 |
 | `docs/supported_traffic.md` | Phase 12 (extended Phases 13, 19) | Pending Phase 12 |
-| `docs/limitations.md` | Continuous (all phases append) | Pending Phase 1 |
+| `docs/limitations.md` | Continuous (all phases append) | Created (Phase 1) |
 | `docs/evaluation.md` | Phase 20 | Pending Phase 20 |
 | `docs/demo_script.md` | Phase 20 | Pending Phase 20 |

@@ -1,0 +1,8 @@
+# ==============================================================================
+# ARGUS AI — Pinned Development & Testing Dependencies (Phase 1 Baseline)
+# ==============================================================================
+
+-r requirements.txt
+pytest==8.3.4
+pytest-asyncio==0.25.3
+ruff==0.9.6

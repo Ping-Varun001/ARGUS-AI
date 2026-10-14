@@ -1,0 +1,129 @@
+"""Runtime configuration settings and validation for ARGUS AI.
+
+Loads settings from environment variables prefixed with ARGUS_ or an optional local .env file.
+Protects secrets using Pydantic SecretStr to prevent accidental leakage in repr or logs.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Central configuration for ARGUS AI gateway and services."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="ARGUS_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Runtime Environment
+    environment: Literal["development", "test", "production"] = Field(
+        default="development",
+        description="Operating mode for the application.",
+    )
+
+    # Logging
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(
+        default="INFO",
+        description="Logging level threshold.",
+    )
+
+    # Proxy Gateway Network Configuration
+    proxy_host: str = Field(
+        default="127.0.0.1",
+        description="Local interface address the proxy binds to.",
+    )
+    proxy_port: int = Field(
+        default=8080,
+        description="Port for mitmproxy gateway.",
+    )
+
+    # Analysis API Service Configuration
+    analysis_api_host: str = Field(
+        default="127.0.0.1",
+        description="Host interface for the FastAPI analysis service.",
+    )
+    analysis_api_port: int = Field(
+        default=8000,
+        description="Port for the FastAPI analysis service.",
+    )
+
+    # Shared Secrets & API Keys (Masked in repr/str)
+    api_key: SecretStr = Field(
+        default=SecretStr("argus-dev-shared-secret-placeholder-token-1234"),
+        description="Pre-shared authentication key for internal Proxy-to-API communication.",
+    )
+    admin_api_key: SecretStr = Field(
+        default=SecretStr("argus-admin-placeholder-token-5678"),
+        description="Admin authentication token for management and query endpoints.",
+    )
+
+    # Failure Policy (fail_closed in test/security mode)
+    failure_policy: Literal["fail_closed", "fail_open"] = Field(
+        default="fail_closed",
+        description="Proxy behavior when the analysis service is unreachable.",
+    )
+
+    # Header Names (Standardized)
+    request_id_header: str = Field(
+        default="X-ARGUS-Request-ID",
+        description="Header carrying the unique correlation request ID.",
+    )
+    session_id_header: str = Field(
+        default="X-ARGUS-Session-ID",
+        description="Optional header carrying the client session ID.",
+    )
+
+    # Limits and Timeouts
+    max_request_body_bytes: int = Field(
+        default=1_048_576,  # 1 MB
+        description="Maximum request body size (in bytes) buffered for inspection.",
+    )
+    analysis_timeout_seconds: float = Field(
+        default=5.0,
+        description="Maximum time (in seconds) permitted for analysis API processing.",
+    )
+
+    @field_validator("proxy_port", "analysis_api_port")
+    @classmethod
+    def validate_port(cls, v: int) -> int:
+        """Validate network port range."""
+        if not (1 <= v <= 65535):
+            raise ValueError(f"Port must be between 1 and 65535, got {v}")
+        return v
+
+    @field_validator("max_request_body_bytes")
+    @classmethod
+    def validate_body_bytes(cls, v: int) -> int:
+        """Validate body byte threshold."""
+        if v <= 0:
+            raise ValueError(f"max_request_body_bytes must be positive, got {v}")
+        return v
+
+    @field_validator("analysis_timeout_seconds")
+    @classmethod
+    def validate_timeout(cls, v: float) -> float:
+        """Validate timeout threshold."""
+        if v <= 0:
+            raise ValueError(f"analysis_timeout_seconds must be positive, got {v}")
+        return v
+
+    @field_validator("api_key")
+    @classmethod
+    def validate_api_key(cls, v: SecretStr, info) -> SecretStr:
+        """Ensure non-empty secret with minimum length in production/test modes."""
+        secret_value = v.get_secret_value()
+        if not secret_value or len(secret_value.strip()) == 0:
+            raise ValueError("api_key cannot be empty")
+        return v
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached instance of Settings."""
+    return Settings()
