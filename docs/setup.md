@@ -87,7 +87,7 @@ ruff check .
 
 # Check code formatting
 ```
-Expected output: All 30 unit tests pass with 0 warnings or errors.
+Expected output: All 39 unit tests pass with 0 warnings or errors.
 
 ---
 
@@ -101,4 +101,17 @@ Endpoints exposed:
 - `POST http://127.0.0.1:8081/destination/synthetic` (Accepts test requests with `X-ARGUS-Request-ID`)
 - `GET http://127.0.0.1:8081/destination/receipts/{request_id}` (Independent receipt lookup)
 - `POST http://127.0.0.1:8081/destination/reset` (Test-mode receipt cleanup)
+
+---
+
+## 6. Running the Analysis API Service
+To start the standalone Analysis API service:
+```bash
+python scripts/run_api.py --host 127.0.0.1 --port 8000
+```
+Endpoints exposed:
+- `GET http://127.0.0.1:8000/health` (Liveness probe)
+- `GET http://127.0.0.1:8000/health/ready` (Readiness probe)
+- `POST http://127.0.0.1:8000/api/v1/analyze` (Authenticated analysis endpoint; requires `X-ARGUS-API-Key` header)
+
 

@@ -32,3 +32,12 @@
 - **In-Memory Receipts**: Receipts are stored in-memory in the destination simulator process; persistent database storage of audit events is deferred to Phase 14.
 - **No Analysis or Decisions**: The destination simulator records incoming request metadata and hashes; it does not evaluate policy, execute agents, or generate decisions.
 
+---
+
+## Phase 3 Limitations
+- **Placeholder Analysis Response**: The `/api/v1/analyze` endpoint returns a clearly marked placeholder response (`is_placeholder=True`). Specialized agents (Content, Destination, Behavior, Policy, Risk, Explanation) and the Deterministic Decision Engine are deferred to Phases 5–8.
+- **No Active Proxy Adapter**: `mitmproxy` lifecycle hooks are deferred to Phase 10.
+- **No Database Persistence**: Audit event storage in PostgreSQL is deferred to Phase 14.
+- **No Document Parsing**: PDF/DOCX extraction is deferred to Phase 13.
+
+

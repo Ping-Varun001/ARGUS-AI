@@ -1,0 +1,140 @@
+# ARGUS AI — End-to-End Data Flow Specification
+
+> **Phase**: Established in Phase 3 (Updated whenever pipeline or data contracts change)  
+> **Source of Truth**: [`docs/blueprint.md`](blueprint.md)
+
+---
+
+## 1. High-Level Data Flow Diagram
+
+```text
+[1. Client] 
+     |  HTTP/HTTPS Request
+     v
+[2. Proxy Adapter (mitmproxy)]
+     |  - Assigns Correlation ID: `X-ARGUS-Request-ID`
+     |  - Determines `inspection_status` (inspected, metadata_only, etc.)
+     |  - Redacts Auth/Cookies from logged headers
+     |  - Holds body in transient in-memory field: `inspectable_content`
+     v
+[3. Analysis API (FastAPI)]
+     |  - Authenticates via header `X-ARGUS-API-Key`
+     |  - Validates `NormalizedEvent` schema and size limits
+     v
+[4. Staged Orchestrator]
+     |
+     +--> STAGE 1 (Concurrent)
+     |      |-- Content Inspection Agent (regex & secret detectors)
+     |      |-- Destination Trust Agent (categorizes host/domain)
+     |      +-- Behavior / Insider-Risk Agent (session history signals)
+     |
+     +--> STAGE 2 (Dependent)
+     |      +-- Policy Evaluation Agent (matches deterministic rules)
+     |
+     +--> STAGE 3 (Dependent)
+     |      |-- Risk Assessment Agent (computes 0–100 composite score)
+     |      +-- Deterministic Decision Engine (Applies Decision Precedence Table)
+     |            Output: ALLOW | WARN | BLOCK | ESCALATE
+     |
+     +--> STAGE 4 (Post-Decision)
+            +-- Explanation Agent (produces evidence-grounded justification)
+     v
+[5. Analysis Response to Proxy]
+     |  Returns `AnalysisResponse` with decision, risk score, and explanation
+     v
+[6. Proxy Gateway Enforcement]
+     |
+     |-- Decision == BLOCK:
+     |      Terminates flow; returns HTTP 403 denial to client; drops upstream
+     |
+     |-- Decision == ALLOW:
+     |      Forwards request upstream to destination
+     |
+     |-- Decision == WARN:
+     |      Forwards upstream; appends `X-ARGUS-Warning` header; flags in audit
+     |
+     +-- Decision == ESCALATE:
+            Holds / blocks flow; records escalated status for admin review
+     v
+[7. Persistence & Verification]
+     |-- Controlled Destination: logs request in independent receipt log
+     |-- PostgreSQL Audit Store: persists sanitized event, findings, decision, enforcement
+     +-- Admin Dashboard: visualizes audit events without raw content
+```
+
+---
+
+## 2. Transient Content Lifecycle & Privacy Boundary
+A foundational invariant of ARGUS AI is the **strict transient lifecycle** of inspectable text:
+
+```text
++-------------------------------------------------------------------------+
+| TRANSIENT IN-MEMORY DOMAIN (RAM ONLY)                                   |
+|                                                                         |
+|  mitmproxy hook ---> NormalizedEvent.inspectable_content ---> Detectors |
+|                                                                         |
+|  * Never serialized to disk                                             |
+|  * Excluded from __repr__ and __str__                                   |
+|  * Excluded from model_dump() and model_dump_json()                     |
+|  * Excluded from error stack traces                                     |
++-------------------------------------------------------------------------+
+                                    |
+                                    | [Stripped / Redacted]
+                                    v
++-------------------------------------------------------------------------+
+| PERSISTENT / AUDIT DOMAIN                                               |
+|                                                                         |
+|  Finding.redacted_evidence ---> StoredEventRecord ---> PostgreSQL DB    |
+|  (e.g., "API_KEY=[REDACTED]")   (Metadata only)        Admin Dashboard  |
++-------------------------------------------------------------------------+
+```
+
+---
+
+## 3. Detailed Step-by-Step Flow
+
+### Step 1: Interception and Classification (mitmproxy)
+- The test client directs a synthetic HTTP request to the proxy gateway.
+- An async mitmproxy hook intercepts the request before upstream transmission.
+- The hook extracts or generates the correlation request ID (`X-ARGUS-Request-ID`).
+- The proxy determines `inspection_status`:
+  - If ordinary HTTPS CONNECT tunnel without authorized TLS lab: `metadata_only`.
+  - If plaintext HTTP or authorized decrypted TLS: `inspected`.
+  - If oversized body (> 1MB): `body_too_large`.
+  - If unsupported MIME: `unsupported_content_type`.
+
+### Step 2: Request Normalization
+- The proxy builds a `NormalizedEvent` object.
+- Request headers are sanitized (passwords, bearer tokens, cookies redacted).
+- The raw text/body is assigned to `inspectable_content` strictly in memory.
+
+### Step 3: Analysis API Dispatch
+- The proxy sends `POST /api/v1/analyze` to `http://127.0.0.1:8000`.
+- The request includes the pre-shared authentication header: `X-ARGUS-API-Key`.
+- The API validates schema, types, allowed metadata, and size constraints.
+- In Phase 3, the API returns a clearly marked `AnalysisResponse(is_placeholder=True)`. Multi-agent orchestration is connected in Phase 8.
+
+### Step 4: Staged Analysis Pipeline (Phases 4–8)
+- **Stage 1**: Detectors run against `inspectable_content` (producing `Finding` models with masked evidence), while destination categorization resolves destination class.
+- **Stage 2**: Policy agent evaluates mandatory rules against findings.
+- **Stage 3**: Risk agent calculates calibrated score (0–100); Deterministic Decision Engine executes the **Decision Precedence Table**:
+  1. Internal error / invalid policy -> configured failure policy (fail-closed in test).
+  2. Mandatory BLOCK rule matched -> BLOCK.
+  3. Explicit policy rule actions (deny/warn/escalate) -> strictest wins.
+  4. inspection_status != inspected -> apply inspection policy matrix.
+  5. analysis_complete == false -> apply incomplete analysis failure policy.
+  6. Risk score thresholds -> may raise to WARN or ESCALATE (score alone never causes BLOCK).
+  7. Otherwise -> ALLOW.
+- **Stage 4**: Explanation agent formats grounded reasons.
+
+### Step 5: Proxy Enforcement
+- The proxy receives the `AnalysisResponse`.
+- If decision is `BLOCK`: proxy returns HTTP 403 to client and cancels upstream connect.
+- If decision is `ALLOW`: proxy forwards flow upstream.
+- If decision is `WARN`: proxy forwards with `X-ARGUS-Warning` header.
+- The proxy records the actual `EnforcementResult`.
+
+### Step 6: Independent Verification and Persistence
+- **Controlled Destination**: Receives forwarded requests and stores receipt metadata (SHA256 hash and size) in its independent store.
+- **Audit Persistence**: `StoredEventRecord`, findings, and `EnforcementResult` are written to PostgreSQL.
+- **Absence Verification**: Test harness queries destination simulator using the positive-control helper to prove blocked requests never arrived.
