@@ -20,6 +20,14 @@ class Finding(BaseModel):
         description="Unique identifier for this specific finding.",
     )
     detector_name: str = Field(description="Name of the detector or rule producing this finding.")
+    rule_id: str | None = Field(
+        default=None,
+        description="Rule identifier producing this finding (e.g. RULE-SYN-SEC-001).",
+    )
+    detector_version: str = Field(
+        default="1.0.0",
+        description="Version of the detector emitting this finding.",
+    )
     category: str = Field(
         description="Category of sensitive data (e.g., pii, credential, secret, proprietary)."
     )

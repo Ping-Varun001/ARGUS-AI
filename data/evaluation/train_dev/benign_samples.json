@@ -1,0 +1,26 @@
+[
+  {
+    "id": "DEV-BENIGN-001",
+    "content": "Hello team, please review the latest sprint release notes and documentation.",
+    "expected_category": null,
+    "expected_finding": false
+  },
+  {
+    "id": "DEV-BENIGN-002",
+    "content": "function computeSum(a, b) { return a + b; }",
+    "expected_category": null,
+    "expected_finding": false
+  },
+  {
+    "id": "DEV-BENIGN-003",
+    "content": "ARGUS AI proxy gateway is currently operating in nominal state.",
+    "expected_category": null,
+    "expected_finding": false
+  },
+  {
+    "id": "DEV-BENIGN-004",
+    "content": "Account balance is $4111.11 as of October 15, 2026.",
+    "expected_category": null,
+    "expected_finding": false
+  }
+]

@@ -1,0 +1,61 @@
+[
+  {
+    "id": "HELD-OUT-NM-001",
+    "description": "Near-miss test key with insufficient length (10 chars instead of >=16)",
+    "content": "ARGUS_TEST_KEY_1234567890",
+    "expected_finding": false,
+    "category": "near_miss_benign"
+  },
+  {
+    "id": "HELD-OUT-NM-002",
+    "description": "Near-miss card with non-matching prefix",
+    "content": "5111-1111-1111-1234",
+    "expected_finding": false,
+    "category": "near_miss_benign"
+  },
+  {
+    "id": "HELD-OUT-NM-003",
+    "description": "Near-miss SSN with invalid middle block",
+    "content": "000-00-12",
+    "expected_finding": false,
+    "category": "near_miss_benign"
+  },
+  {
+    "id": "HELD-OUT-NM-004",
+    "description": "Benign documentation text referring to argus architecture",
+    "content": "ARGUS AI project charter establishes proxy security invariants for all agents.",
+    "expected_finding": false,
+    "category": "benign_prose"
+  },
+  {
+    "id": "HELD-OUT-NM-005",
+    "description": "Malformed email with double @@ and trailing dot",
+    "content": "malformed@@example..com",
+    "expected_finding": false,
+    "category": "near_miss_benign"
+  },
+  {
+    "id": "HELD-OUT-POS-001",
+    "description": "Held-out valid synthetic key embedded in structured JSON log",
+    "content": "{\"event\": \"login\", \"key\": \"ARGUS_TEST_KEY_99887766554433221100aabbccddeeff\"}",
+    "expected_finding": true,
+    "expected_rule_id": "RULE-SYN-SEC-001",
+    "category": "held_out_positive"
+  },
+  {
+    "id": "HELD-OUT-POS-002",
+    "description": "Held-out valid cloud credential in config ini snippet",
+    "content": "[default]\naws_key = AKIA_ARGUS_TEST_ZZYYXXWWVVUU1122\nregion = us-east-1",
+    "expected_finding": true,
+    "expected_rule_id": "RULE-SYN-SEC-003",
+    "category": "held_out_positive"
+  },
+  {
+    "id": "HELD-OUT-ADV-001",
+    "description": "Adversarial repetition probe testing ReDoS resilience",
+    "content": "ARGUS_TEST_KEY_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_EXTRA",
+    "expected_finding": true,
+    "expected_rule_id": "RULE-SYN-SEC-001",
+    "category": "adversarial_probe"
+  }
+]

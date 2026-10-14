@@ -1,0 +1,30 @@
+[
+  {
+    "id": "DEV-MARKER-001",
+    "content": "Payload contains explicit trigger: ARGUS_EXPLICIT_TEST_MARKER here.",
+    "expected_category": "test_marker",
+    "expected_rule_id": "RULE-TEST-MARKER-001",
+    "expected_finding": true
+  },
+  {
+    "id": "DEV-MARKER-002",
+    "content": "Executing test suite with TEST_POLICY_TRIGGER_BLOCK injected.",
+    "expected_category": "test_marker",
+    "expected_rule_id": "RULE-TEST-MARKER-002",
+    "expected_finding": true
+  },
+  {
+    "id": "DEV-MARKER-003",
+    "content": "Verify warning handling using TEST_POLICY_TRIGGER_WARN flag.",
+    "expected_category": "test_marker",
+    "expected_rule_id": "RULE-TEST-MARKER-003",
+    "expected_finding": true
+  },
+  {
+    "id": "DEV-MARKER-004",
+    "content": "Pipeline check: TEST_POLICY_TRIGGER_ESCALATE in stream.",
+    "expected_category": "test_marker",
+    "expected_rule_id": "RULE-TEST-MARKER-004",
+    "expected_finding": true
+  }
+]

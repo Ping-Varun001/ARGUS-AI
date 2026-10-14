@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 3 — Schemas and Analysis API
-- **Current Status**: Awaiting Owner Review
-- **Repository Branch**: `phase-03-schemas-and-api`
-- **Baseline LOC**: ~1100 LOC
+- **Current Phase**: Phase 4 — Detector Library & Policy Config
+- **Current Status**: Complete
+- **Repository Branch**: `phase-04-detector-and-policy`
+- **Baseline LOC**: ~1840 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -27,8 +27,8 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **0** | **Workspace Audit and Charter** | Tier 1 | None | 2026-10-15 | **Awaiting Owner Review** | Baseline inspected; charter, risks, tracker, blueprint copy, AGENTS.md created; 0 LOC app code. |
 | **1** | Repository & Dev Foundation | Tier 1 | Phase 0 | 2026-10-17 | **Awaiting Owner Review** | Clean setup follows README; 18/18 tests pass; secrets ignored & redacted; D1 resolved (Python 3.11.7); 0 later-phase features. |
 | **2** | Controlled Destination & Receipt Log | Tier 1 | Phase 1 | 2026-10-19 | **Awaiting Owner Review** | Independent destination simulator operational; receipts store SHA256 only; reset test-only protected; positive control absence helper verified (30/30 tests pass). |
-| **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | **Awaiting Owner Review** | Pydantic contracts stable & tested; tripartite enums fixed; transient content privacy verified (absent in repr/dump/JSON/DB); auth enforced on /api/v1/analyze; placeholder clearly marked (39/39 tests pass). |
-| **4** | Detector Library & Policy Config | Tier 1 | Phase 3 | 2026-10-23 | Pending | Deterministic regex/pattern detectors; linear-time ReDoS tests; policy loader & validator tests pass. |
+| **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | Complete | Pydantic contracts stable & tested; tripartite enums fixed; transient content privacy verified (absent in repr/dump/JSON/DB); auth enforced on /api/v1/analyze; placeholder clearly marked (39/39 tests pass). |
+| **4** | Detector Library & Policy Config | Tier 1 | Phase 3 | 2026-10-23 | Complete | Deterministic regex/pattern detectors; linear-time ReDoS tests; complete 32-entry D2 matrix & D3 failure policy; frozen held-out split created (54/54 tests pass). |
 | **5** | Content Inspection Agent | Tier 1 | Phase 4 | 2026-10-25 | Pending | Content Agent returns structured findings; redaction works; bounded execution tests pass. |
 | **6** | Destination Trust & Policy Agents | Tier 1 | Phases 4, 5 | 2026-10-27 | Pending | Destination categorizer & policy evaluation agents return structured findings; rule precedence verified. |
 | **7** | Risk Assessment & Explanation Agents | Tier 1 | Phase 6 | 2026-10-29 | Pending | Calibrated 0-100 scoring rubric; grounded auditable explanation agent; cannot override policy. |
@@ -53,8 +53,8 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | Decision ID | Topic | When Needed | Proposed Value / Options | Current Answer / Status |
 |---|---|---|---|---|
 | **D1** | **Python Version** (mitmproxy-compatible) | Phase 1 | Python 3.11.7 (detected on system, fully supported by mitmproxy 10.x/11.x and dependencies) | **Resolved: Python 3.11.7** (mitmproxy 10/11 compatible, all pinned dependencies verified) |
-| **D2** | **Inspection Policy** (decision per `inspection_status` x destination class) | Before Phase 4 completes | Matrix mapping `(inspection_status, destination_class)` to policy outcome (e.g., `metadata_only` to untrusted destination = `ESCALATE` or `BLOCK`) | **Pending** (To be specified before Phase 4) |
-| **D3** | **Failure Policy** for incomplete analysis / API outage | Phase 4 config, used Phase 8/11 | Security test default: **Fail-Closed** (refuses in-scope traffic when analysis is unavailable). Production configurable: Fail-Open vs Fail-Closed. | **Pending Owner Confirmation** (Test policy: fail-closed) |
+| **D2** | **Inspection Policy** (decision per `inspection_status` x destination class) | Before Phase 4 completes | Balanced Security Matrix (D2-Balanced): Approved -> ALLOW (WARN on body_too_large/extraction_failed); Restricted -> WARN/ESCALATE; Unknown -> ESCALATE (BLOCK on body_too_large/extraction_failed); Prohibited -> BLOCK. Every status mapped; analysis_unavailable defers to D3. | **Resolved: Balanced Security Matrix (Option 1 confirmed by Owner)** |
+| **D3** | **Failure Policy** for incomplete analysis / API outage | Phase 4 config, used Phase 8/11 | Security test default: Fail-Closed (BLOCK/ESCALATE); configurable in production via `FAILURE_POLICY` (fail-closed vs fail-open). Incomplete agent analysis escalates or defers to conservative failure policy. | **Resolved: Configurable with Test Fail-Closed Default (Option 1 confirmed by Owner)** |
 | **D4** | **Risk Rubric** (0-100 weights, level cutoffs) & WARN/ESCALATE thresholds | Phase 7 (before coding) | Propose: 0–39 LOW, 40–69 MEDIUM (WARN), 70–89 HIGH (ESCALATE), 90–100 CRITICAL (score alone never causes BLOCK; BLOCK requires mandatory policy rule). | **Pending** (To be proposed in Phase 7) |
 | **D5** | **WARN / ESCALATE Enforcement Defaults** | Before Phase 11 coding | Blueprint recommendation: <br>- `WARN`: forward to destination + flag in audit + add `X-ARGUS-Warning` header (`forwarded_with_warning`).<br>- `ESCALATE`: hold / do not forward + return "held for review" response (`escalated`). | **Proposed: Blueprint defaults** (Awaiting Owner confirmation) |
 | **D6** | **Header Names** (Request ID & pseudonymous session) | Phase 2 (ID), Phase 11 (session) | Request ID: `X-ARGUS-Request-ID`; Session ID: `X-ARGUS-Session-ID`. | **Resolved: Request ID is 'X-ARGUS-Request-ID'; Session ID is 'X-ARGUS-Session-ID'** |
@@ -77,8 +77,8 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | `docs/testing.md` | Phase 1 | Created (Phase 1) |
 | `docs/architecture.md` | Phase 3 | Created (Phase 3) |
 | `docs/data_flow.md` | Phase 3 | Created (Phase 3) |
-| `docs/threat_model.md` | Phase 4 | Pending Phase 4 |
-| `docs/policies.md` | Phase 4 (extended Phase 18) | Pending Phase 4 |
+| `docs/threat_model.md` | Phase 4 | Created (Phase 4) |
+| `docs/policies.md` | Phase 4 (extended Phase 18) | Created (Phase 4) |
 | `docs/supported_traffic.md` | Phase 12 (extended Phases 13, 19) | Pending Phase 12 |
 | `docs/limitations.md` | Continuous (all phases append) | Created (Phase 1) |
 | `docs/evaluation.md` | Phase 20 | Pending Phase 20 |

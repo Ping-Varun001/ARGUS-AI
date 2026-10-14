@@ -1,0 +1,182 @@
+{
+  "schema_version": "1.0.0",
+  "policy_id": "default-baseline-policy",
+  "description": "ARGUS AI baseline security policy implementing D2 (Balanced Inspection Matrix) and D3 (Fail-Closed default).",
+  "destination_categories": {
+    "allow_list": [
+      "localhost",
+      "127.0.0.1",
+      "approved.corp.local",
+      "safe.test"
+    ],
+    "restrict_list": [
+      "restricted.corp.local",
+      "partner-api.external.com",
+      "restricted.test"
+    ],
+    "deny_list": [
+      "prohibited.test",
+      "malicious-site.test",
+      "data-exfil.test",
+      "bad.example.com"
+    ]
+  },
+  "rules": [
+    {
+      "rule_id": "POL-MAND-PROHIB-001",
+      "name": "Block Prohibited Destinations",
+      "description": "All requests directed to locally prohibited destinations are unconditionally blocked.",
+      "rule_type": "mandatory",
+      "category": "*",
+      "finding_rule_id": null,
+      "min_severity": null,
+      "target_destination": "prohibited",
+      "action": "BLOCK"
+    },
+    {
+      "rule_id": "POL-MAND-SEC-001",
+      "name": "Block Synthetic Secrets",
+      "description": "Any synthetic credential or secret pattern detection triggers an unconditional BLOCK.",
+      "rule_type": "mandatory",
+      "category": "synthetic_secret",
+      "finding_rule_id": null,
+      "min_severity": null,
+      "target_destination": null,
+      "action": "BLOCK"
+    },
+    {
+      "rule_id": "POL-MAND-MARKER-BLOCK",
+      "name": "Explicit Test Marker Block",
+      "description": "Explicit test trigger marker TEST_POLICY_TRIGGER_BLOCK triggers mandatory BLOCK.",
+      "rule_type": "mandatory",
+      "category": "*",
+      "finding_rule_id": "RULE-TEST-MARKER-002",
+      "min_severity": null,
+      "target_destination": null,
+      "action": "BLOCK"
+    },
+    {
+      "rule_id": "POL-MAND-PII-RESTRICT",
+      "name": "Block Synthetic PII to Unknown Destinations",
+      "description": "Synthetic PII or PCI tokens directed to unknown destinations trigger mandatory BLOCK.",
+      "rule_type": "mandatory",
+      "category": "synthetic_pii",
+      "finding_rule_id": null,
+      "min_severity": null,
+      "target_destination": "unknown",
+      "action": "BLOCK"
+    },
+    {
+      "rule_id": "POL-ADV-WARN-EMAIL",
+      "name": "Warn on Email Detection",
+      "description": "Presence of an email address triggers an advisory warning.",
+      "rule_type": "advisory",
+      "category": "email",
+      "finding_rule_id": null,
+      "min_severity": "MEDIUM",
+      "target_destination": null,
+      "action": "WARN"
+    },
+    {
+      "rule_id": "POL-ADV-WARN-MARKER",
+      "name": "Explicit Test Marker Warn",
+      "description": "Explicit test trigger marker TEST_POLICY_TRIGGER_WARN produces advisory WARN.",
+      "rule_type": "advisory",
+      "category": "*",
+      "finding_rule_id": "RULE-TEST-MARKER-003",
+      "min_severity": null,
+      "target_destination": null,
+      "action": "WARN"
+    },
+    {
+      "rule_id": "POL-ADV-ESCALATE-MARKER",
+      "name": "Explicit Test Marker Escalate",
+      "description": "Explicit test trigger marker TEST_POLICY_TRIGGER_ESCALATE produces advisory ESCALATE.",
+      "rule_type": "advisory",
+      "category": "*",
+      "finding_rule_id": "RULE-TEST-MARKER-004",
+      "min_severity": null,
+      "target_destination": null,
+      "action": "ESCALATE"
+    }
+  ],
+  "inspection_policy": {
+    "matrix": {
+      "inspected": {
+        "approved": "ALLOW",
+        "restricted": "WARN",
+        "unknown": "WARN",
+        "prohibited": "BLOCK"
+      },
+      "metadata_only": {
+        "approved": "ALLOW",
+        "restricted": "WARN",
+        "unknown": "ESCALATE",
+        "prohibited": "BLOCK"
+      },
+      "unsupported_content_type": {
+        "approved": "ALLOW",
+        "restricted": "WARN",
+        "unknown": "ESCALATE",
+        "prohibited": "BLOCK"
+      },
+      "unsupported_protocol": {
+        "approved": "ALLOW",
+        "restricted": "WARN",
+        "unknown": "ESCALATE",
+        "prohibited": "BLOCK"
+      },
+      "body_too_large": {
+        "approved": "WARN",
+        "restricted": "ESCALATE",
+        "unknown": "BLOCK",
+        "prohibited": "BLOCK"
+      },
+      "extraction_failed": {
+        "approved": "WARN",
+        "restricted": "ESCALATE",
+        "unknown": "BLOCK",
+        "prohibited": "BLOCK"
+      },
+      "not_attempted": {
+        "approved": "ALLOW",
+        "restricted": "ESCALATE",
+        "unknown": "ESCALATE",
+        "prohibited": "BLOCK"
+      },
+      "analysis_unavailable": {
+        "approved": "ESCALATE",
+        "restricted": "ESCALATE",
+        "unknown": "BLOCK",
+        "prohibited": "BLOCK"
+      }
+    }
+  },
+  "failure_policy": {
+    "mode": "fail-closed",
+    "incomplete_agent_decision": "ESCALATE",
+    "outage_decision": "BLOCK"
+  },
+  "precedence_table": {
+    "strictness_order": [
+      "BLOCK",
+      "ESCALATE",
+      "WARN",
+      "ALLOW"
+    ],
+    "rules_table": [
+      "Row 1: Internal error or invalid policy -> failure policy (never silent ALLOW)",
+      "Row 2: Any mandatory BLOCK rule matched -> BLOCK",
+      "Row 3: Other explicit policy rules (deny/warn/escalate) -> strictest wins",
+      "Row 4: inspection_status != inspected -> inspection policy table lookup",
+      "Row 5: analysis_complete == false -> failure policy for incomplete analysis",
+      "Row 6: Risk score thresholds -> score may raise to WARN or ESCALATE (never BLOCK)",
+      "Row 7: Otherwise -> ALLOW"
+    ]
+  },
+  "risk_thresholds": {
+    "low_cutoff": 39.0,
+    "medium_cutoff": 69.0,
+    "high_cutoff": 89.0
+  }
+}

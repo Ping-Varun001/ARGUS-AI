@@ -1,0 +1,23 @@
+[
+  {
+    "id": "DEV-ID-001",
+    "content": "Patient record SSN: 000-00-1234 on intake form",
+    "expected_category": "synthetic_pii",
+    "expected_rule_id": "RULE-SYN-ID-001",
+    "expected_finding": true
+  },
+  {
+    "id": "DEV-ID-002",
+    "content": "Test payment card: 4111-1111-1111-9999 cvv: 123",
+    "expected_category": "synthetic_pci",
+    "expected_rule_id": "RULE-SYN-ID-002",
+    "expected_finding": true
+  },
+  {
+    "id": "DEV-ID-003",
+    "content": "Internal staff ID: ARGUS-EMP-45678 assigned to role",
+    "expected_category": "synthetic_identifier",
+    "expected_rule_id": "RULE-SYN-ID-003",
+    "expected_finding": true
+  }
+]

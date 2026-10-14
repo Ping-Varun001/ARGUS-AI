@@ -52,7 +52,9 @@ htmlcov/
 logs/
 *.log
 *.jsonl
-data/
+data/*
+!data/evaluation/
+!data/evaluation/**
 local_data/
 *.sqlite
 *.sqlite3

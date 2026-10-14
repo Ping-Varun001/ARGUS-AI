@@ -16,10 +16,9 @@ class DestinationClass(str, Enum):
     """Destination classification category for policy evaluation."""
 
     APPROVED = "approved"
-    INTERNAL = "internal"
-    SANCTIONED_AI = "sanctioned_ai"
-    EXTERNAL_UNTRUSTED = "external_untrusted"
+    RESTRICTED = "restricted"
     UNKNOWN = "unknown"
+    PROHIBITED = "prohibited"
 
 
 class AnalysisRequest(BaseModel):
