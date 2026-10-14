@@ -1,0 +1,16 @@
+[
+  {
+    "id": "DEV-EMAIL-001",
+    "content": "Please send questions to security-team@argus-security.internal for assistance.",
+    "expected_category": "email",
+    "expected_rule_id": "RULE-DET-EMAIL-001",
+    "expected_finding": true
+  },
+  {
+    "id": "DEV-EMAIL-002",
+    "content": "Lead engineer contact: alice.smith+dev@corp-services.org.",
+    "expected_category": "email",
+    "expected_rule_id": "RULE-DET-EMAIL-001",
+    "expected_finding": true
+  }
+]

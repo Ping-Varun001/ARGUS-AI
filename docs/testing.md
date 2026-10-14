@@ -90,21 +90,38 @@ ruff format .
 - `test_transient_inspectable_content_privacy_invariants`: Asserts `inspectable_content` is strictly absent from `__repr__`, `__str__`, `model_dump()`, `model_dump_json()`, and `to_persistence_model()`.
 - `test_api_health_and_readiness`: Asserts `/health` and `/health/ready` return 200 OK.
 - `test_analysis_endpoint_requires_auth`: Asserts `/api/v1/analyze` rejects missing and invalid `X-ARGUS-API-Key` with HTTP 401.
-- `test_analysis_endpoint_placeholder_response`: Asserts successful `/api/v1/analyze` returns clearly marked placeholder (`is_placeholder=True`, `reason_codes=["PHASE_3_PLACEHOLDER_NO_AGENTS"]`).
+- `test_analysis_endpoint_placeholder_response`: Asserts successful `/api/v1/analyze` returns clearly marked placeholder (`is_placeholder=True`).
 - `test_analysis_endpoint_payload_size_limits`: Asserts payloads exceeding configured limits return HTTP 413.
 - `test_analysis_endpoint_validation_error_sanitization`: Asserts schema validation errors return clean HTTP 422 without raw input leakage.
+
+### E. Detectors & Policy Configuration (`tests/unit/test_detectors_and_policy.py`)
+- `test_synthetic_secrets_detector_positives_and_redaction`: Matches `RULE-SYN-SEC-001`, `RULE-SYN-SEC-002`, `RULE-SYN-SEC-003`; asserts proper redaction and offsets.
+- `test_synthetic_identifiers_detector_positives_and_redaction`: Matches synthetic SSN, PCI card, employee IDs; verifies masked evidence.
+- `test_email_detector_positives_and_redaction`: Matches email addresses; verifies username redaction.
+- `test_test_markers_detector_positives`: Matches explicit test trigger markers (`TEST_POLICY_TRIGGER_BLOCK`, `TEST_POLICY_TRIGGER_WARN`, etc.).
+- `test_benign_negatives_and_false_positive_resistance`: Evaluates benign code, documentation, and prose; asserts zero false-positive findings.
+- `test_detector_input_cap_and_truncation`: Verifies 64 KB per-detector input capping and limitation recording.
+- `test_redos_and_adversarial_timing_all_patterns`: Executes 100,000-character adversarial probes; verifies all detectors finish in <150 ms.
+- `test_detectors_on_dev_and_held_out_examples`: Validates detector performance on evaluation dataset dev samples.
+- `test_default_policy_loads_and_validates`: Validates default policy schema, 32-entry D2 inspection matrix, and D3 failure policy.
+- `test_policy_incomplete_inspection_matrix_fails_loudly`: Asserts missing statuses or destination classes raise loud validation errors.
+- `test_policy_conflicting_destinations_fails_loudly`: Asserts overlapping hosts in allow/restrict/deny lists fail loudly.
+- `test_policy_host_classification`: Tests classification into approved, restricted, prohibited, or unknown.
+- `test_policy_mandatory_block_cannot_be_overridden`: Verifies mandatory rules cannot be downgraded by advisory rules or scores.
+- `test_policy_json_file_roundtrip`: Verifies JSON serialization, file saving, and file loading roundtrips.
+- `test_redaction_utilities_safety`: Verifies string boundary preservation and middle masking.
 
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 3 | Notes |
+| Command / Capability | Status in Phase 4 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (39/39) | Tests config, safe logging, destination, schemas, privacy, and Analysis API. |
-| `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, and bugbear rules. |
+| `pytest -v` (Unit tests) | **Executed & Passing** (54/54) | Tests config, safe logging, destination, schemas, privacy, detectors, ReDoS, and policy. |
+| `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
 | `mitmproxy` proxy commands | **Untested (Deferred)** | Proxy adapter implementation begins in Phase 10. |
-| Multi-agent detectors / orchestration | **Untested (Deferred)** | Detectors implemented in Phase 4; agents in Phases 5–8. |
+| Multi-agent orchestration | **Untested (Deferred)** | Agents implemented in Phases 5–7; orchestration in Phase 8. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
 

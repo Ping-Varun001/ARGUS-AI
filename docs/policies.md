@@ -1,0 +1,92 @@
+# ARGUS AI — Policy Configuration and Precedence Specification
+
+This document defines the declarative policy configuration model, destination classification rules, inspection matrix, and Decision Precedence Table for **ARGUS AI**, established in **Phase 4** and extended in **Phase 18**.
+
+---
+
+## 1. Overview and Core Invariants
+
+1. **Deterministic Authority**: All security decisions (`ALLOW`, `WARN`, `BLOCK`, `ESCALATE`) are governed by deterministic evaluation of versioned declarative policies.
+2. **Immutable Precedence**: Mandatory policy rules and destination denial rules strictly supersede risk scores, LLM opinions, and advisory findings.
+3. **Explicit Inspection Status**: Absence of content inspection does not imply safety. Decision D2 defines explicit outcomes for all non-inspected traffic across destination classes.
+4. **No Code Execution**: Policies are pure declarative data schemas (JSON). No untrusted expressions, eval statements, or dynamic scripts are permitted.
+
+---
+
+## 2. Policy Structure
+
+A policy document (`PolicyConfig`) contains the following validated sections:
+
+- **`schema_version`**: e.g. `"1.0.0"`.
+- **`policy_id`**: Unique string identifier (e.g. `"default-baseline-policy"`).
+- **`destination_categories`**: Explicit lists of hostnames/domains.
+- **`rules`**: Ordered list of declarative mandatory and advisory rules.
+- **`inspection_policy`**: Complete 32-entry matrix for `inspection_status` x `destination_class`.
+- **`failure_policy`**: Behavior when analysis is unavailable or incomplete.
+- **`precedence_table`**: Normative row evaluation order.
+- **`risk_thresholds`**: Cutoffs for numerical risk scores (0–100).
+
+---
+
+## 3. Destination Categories
+
+Destinations are classified locally based on configured hostname lists:
+
+| Category | Definition | Default Behavior |
+|---|---|---|
+| **APPROVED** (`allow_list`) | Trusted corporate or verified third-party endpoints. | Inspected clean traffic allowed; metadata tunnels allowed with recorded limitation. |
+| **RESTRICTED** (`restrict_list`) | Sensitive partner APIs or monitored external services. | Inspected clean traffic warned; uninspected traffic warned or escalated. |
+| **PROHIBITED** (`deny_list`) | Known malicious, unauthorized, or data-exfiltration endpoints. | Unconditionally **BLOCKED** regardless of content or inspection status. |
+| **UNKNOWN** (default) | Any host not explicitly present in allow, restrict, or deny lists. | Treated conservatively: uninspected traffic escalated or blocked; PII exfiltration blocked. |
+
+> [!IMPORTANT]
+> **No Overlapping Destinations**: A destination host cannot appear in more than one list. Any overlapping host (e.g. in both `allow_list` and `deny_list`) causes immediate, loud validation failure upon loading.
+
+---
+
+## 4. Decision Precedence Table (Section 5)
+
+The Decision Engine evaluates the following normative rows in strict order. The first applicable row determines the baseline outcome, and subsequent rows may only make the decision stricter (`BLOCK` > `ESCALATE` > `WARN` > `ALLOW`), never more lenient:
+
+1. **Row 1: Internal Error or Invalid Policy**:
+   - Triggers configured failure policy (fail-closed test default: `BLOCK` or `ESCALATE`). Never silent `ALLOW`.
+2. **Row 2: Mandatory BLOCK Rule Matched**:
+   - Unconditionally produces `BLOCK`. Stands even if agents failed or risk score is zero.
+3. **Row 3: Other Explicit Policy Rule Actions**:
+   - Evaluates remaining matching rules (deny, warn, escalate); strictest action wins.
+4. **Row 4: Inspection Status != Inspected**:
+   - Applies the Inspection Policy Matrix for `(inspection_status, destination_class)`.
+5. **Row 5: Incomplete Analysis (`analysis_complete == false`)**:
+   - An individual agent failed or timed out. Applies failure policy for incomplete analysis (defaults to `ESCALATE`).
+6. **Row 6: Risk Score Thresholds**:
+   - Calibrated risk score may raise the outcome to `WARN` or `ESCALATE`. A risk score alone **never** produces `BLOCK`.
+7. **Row 7: Default Fallback**:
+   - Produces `ALLOW` if all checks completed without findings or policy restrictions.
+
+---
+
+## 5. Inspection Policy Matrix (Owner Decision D2)
+
+Owner Decision **D2** (Balanced Security Matrix) explicitly maps every combination of `InspectionStatus` (8 values) and `DestinationClass` (4 values):
+
+| `inspection_status` | APPROVED | RESTRICTED | UNKNOWN | PROHIBITED |
+|---|---|---|---|---|
+| `inspected` | `ALLOW` | `WARN` | `WARN` | `BLOCK` |
+| `metadata_only` | `ALLOW` (limit recorded) | `WARN` | `ESCALATE` | `BLOCK` |
+| `unsupported_content_type` | `ALLOW` (limit recorded) | `WARN` | `ESCALATE` | `BLOCK` |
+| `unsupported_protocol` | `ALLOW` (limit recorded) | `WARN` | `ESCALATE` | `BLOCK` |
+| `body_too_large` | `WARN` | `ESCALATE` | `BLOCK` | `BLOCK` |
+| `extraction_failed` | `WARN` | `ESCALATE` | `BLOCK` | `BLOCK` |
+| `not_attempted` | `ALLOW` (limit recorded) | `ESCALATE` | `ESCALATE` | `BLOCK` |
+| `analysis_unavailable` | `ESCALATE` | `ESCALATE` | `BLOCK` | `BLOCK` |
+
+*Note: Incomplete tables missing any cell fail loudly during policy schema validation.*
+
+---
+
+## 6. Failure Policy (Owner Decision D3)
+
+Owner Decision **D3** establishes:
+- **Security Test Default**: `fail-closed` (refuses in-scope requests when the analysis service is unavailable).
+- **Runtime Configurable**: Deployments can select `mode: fail-open` via `FAILURE_POLICY` environment variable if business continuity mandates forwarding during outages.
+- **Audit Logging**: Any fallback enforcement records an explicit reason code indicating that failure policy, rather than normal inspection, governed the decision.

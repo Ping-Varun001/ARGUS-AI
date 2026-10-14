@@ -40,4 +40,13 @@
 - **No Database Persistence**: Audit event storage in PostgreSQL is deferred to Phase 14.
 - **No Document Parsing**: PDF/DOCX extraction is deferred to Phase 13.
 
+---
+
+## Phase 4 Limitations
+- **Deterministic Pattern Matching Only**: Detectors in Phase 4 operate purely via reviewed, linear-time regular expressions and deterministic token rules. No natural language understanding, semantic classification, or ML categorization is claimed or performed.
+- **Synthetic Rule Sets**: Shipped patterns match blueprint-specified synthetic test secrets (`ARGUS_TEST_KEY_*`, `SK-ARGUS-TEST-*`, `AKIA_ARGUS_TEST_*`), synthetic PII/PCI tokens (`000-00-XXXX`, `4111-1111-1111-XXXX`, `ARGUS-EMP-XXXX`), email patterns, and explicit test markers. They do not claim universal DLP coverage for arbitrary live commercial keys.
+- **Per-Detector Input Caps**: In-memory inspection is capped at 64 KB per detector input. Inputs exceeding the cap are truncated and record an explicit limitation notice.
+- **No Agent Orchestration or Multi-Agent Decision Engine**: Detectors provide primitive findings; execution within the common agent contract is implemented in Phase 5 (Content Agent), Phase 6 (Destination & Policy Agents), and Phase 8 (Orchestrator & Deterministic Decision Engine).
+
+
 
