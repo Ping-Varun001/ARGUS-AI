@@ -1,0 +1,85 @@
+# ARGUS AI — Phase Status Tracker and Decisions Register
+
+## 1. Project Overview and Timeline Milestones
+- **Current Phase**: Phase 0 — Workspace Audit and Charter
+- **Current Status**: Awaiting Owner Review
+- **Repository Branch**: `phase-00-workspace-audit`
+- **Baseline LOC**: 0 LOC (Application code)
+- **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
+- **Final Evaluation & Demo Date**: Target: 2026-11-20
+
+---
+
+## 2. Priority Tiers and Cut Line Strategy
+To guarantee a demonstrable, rigorously verified final-year project prototype, the 21 phases are organized into three tiers:
+- **Tier 1 (Core Demo Baseline)**: Phases 0–12, 14, 17 (minimal event list/detail), 20. Required for a credible final demonstration (Demos A, B, D).
+- **Tier 2 (Strongly Recommended)**: Phases 13 (PDF/DOCX extraction), 15 (behavior risk), 18 (policy management UI/audit).
+- **Tier 3 (Stretch / Exploratory)**: Phases 16 (live LLM provider adapter), 19 (authorized TLS-inspection feasibility lab).
+
+*Rule*: No Tier 2 or Tier 3 phase may be started until all Tier 1 gates are satisfied and the Project Owner explicitly approves moving beyond the cut line.
+
+---
+
+## 3. Phase Status Table
+
+| Phase | Name | Tier | Dependencies | Target Date | Status | Exit Gate Summary |
+|---|---|---|---|---|---|---|
+| **0** | **Workspace Audit and Charter** | Tier 1 | None | 2026-10-15 | **Awaiting Owner Review** | Baseline inspected; charter, risks, tracker, blueprint copy, AGENTS/CLAUDE created; 0 LOC app code. |
+| **1** | Repository & Dev Foundation | Tier 1 | Phase 0 | 2026-10-17 | Pending | Clean setup works; pinned virtualenv; config validation & secret redaction tests pass. |
+| **2** | Controlled Destination & Receipt Log | Tier 1 | Phase 1 | 2026-10-19 | Pending | Destination simulator running; independent receipt log; direct receipt & absent receipt tests pass. |
+| **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | Pending | FastAPI app with Pydantic contracts; transient content handling; health/analysis schema tests pass. |
+| **4** | Detector Library & Policy Config | Tier 1 | Phase 3 | 2026-10-23 | Pending | Deterministic regex/pattern detectors; linear-time ReDoS tests; policy loader & validator tests pass. |
+| **5** | Content Inspection Agent | Tier 1 | Phase 4 | 2026-10-25 | Pending | Content Agent returns structured findings; redaction works; bounded execution tests pass. |
+| **6** | Destination Trust & Policy Agents | Tier 1 | Phases 4, 5 | 2026-10-27 | Pending | Destination categorizer & policy evaluation agents return structured findings; rule precedence verified. |
+| **7** | Risk Assessment & Explanation Agents | Tier 1 | Phase 6 | 2026-10-29 | Pending | Calibrated 0-100 scoring rubric; grounded auditable explanation agent; cannot override policy. |
+| **8** | Orchestrator & Deterministic Decision Engine | Tier 1 | Phase 7 | 2026-10-31 | Pending | Staged execution order; Decision Precedence Table fully implemented; decision cannot be overridden. |
+| **9** | Analysis API End-to-End Tests | Tier 1 | Phase 8 | 2026-11-02 | Pending | Full suite of mock requests through Analysis API; reason codes & fallback tests pass. |
+| **10** | Minimal mitmproxy Adapter | Tier 1 | Phases 2, 9 | 2026-11-04 | Pending | Async request hook routes traffic to Analysis API; basic allow/block network actions demonstrated. |
+| **11** | Proxy Enforcement & Failure Policy | Tier 1 | Phase 10 | 2026-11-06 | Pending | Proven block via destination non-receipt + positive control; WARN/ESCALATE handling; fail-closed tests. |
+| **12** | Inspection Status & Request Handling | Tier 1 | Phase 11 | 2026-11-08 | Pending | Explicit inspection_status enums; body size caps, decompression limits; CONNECT metadata-only verified. |
+| **13** | PDF and DOCX Inspection | Tier 2 | Phase 12 | 2026-11-10 | Pending | Supported PDF/DOCX text extracted; zip/PDF bomb protection; isolated subprocess parsing. |
+| **14** | Audit Database & Event Query API | Tier 1 | Phase 12 | 2026-11-12 | Pending | PostgreSQL schema; sanitized audit persistence; correlation query API; no raw content stored. |
+| **15** | Behavior / Insider-Risk Agent | Tier 2 | Phase 14 | 2026-11-14 | Pending | Historical context / session analysis; risk aggregation updates; deterministic baseline fallback. |
+| **16** | Optional LLM Provider & AI Capabilities | Tier 3 | Phase 8 | 2026-11-16 | Pending | Mock & real LLM provider adapter; strict schema validation; offline test independence preserved. |
+| **17** | Administrator Dashboard | Tier 1 | Phase 14 | 2026-11-17 | Pending | React/TypeScript/Vite dashboard; view event list, detail, agent findings, enforcement status. |
+| **18** | Policy Management & Admin Safety | Tier 2 | Phase 17 | 2026-11-18 | Pending | Admin policy edit, validation, audit log; safe rollback. |
+| **19** | Authorized TLS-Inspection Feasibility Lab | Tier 3 | Phase 12 | 2026-11-19 | Pending | Controlled TLS test client with test CA; documented limitations (pinning, HTTP/3). |
+| **20** | Evaluation, Hardening & Project Freeze | Tier 1 | All Tier 1 | 2026-11-20 | Pending | Full regression test suite; real evaluation metrics computed; demo script verified; repo frozen. |
+
+---
+
+## 4. Owner Decisions Register (D1 – D10)
+
+| Decision ID | Topic | When Needed | Proposed Value / Options | Current Answer / Status |
+|---|---|---|---|---|
+| **D1** | **Python Version** (mitmproxy-compatible) | Phase 1 | Python 3.11.7 (detected on system, fully supported by mitmproxy 10.x/11.x and dependencies) | **Proposed: Python 3.11.7** (Awaiting Owner sign-off) |
+| **D2** | **Inspection Policy** (decision per `inspection_status` x destination class) | Before Phase 4 completes | Matrix mapping `(inspection_status, destination_class)` to policy outcome (e.g., `metadata_only` to untrusted destination = `ESCALATE` or `BLOCK`) | **Pending** (To be specified before Phase 4) |
+| **D3** | **Failure Policy** for incomplete analysis / API outage | Phase 4 config, used Phase 8/11 | Security test default: **Fail-Closed** (refuses in-scope traffic when analysis is unavailable). Production configurable: Fail-Open vs Fail-Closed. | **Pending Owner Confirmation** (Test policy: fail-closed) |
+| **D4** | **Risk Rubric** (0-100 weights, level cutoffs) & WARN/ESCALATE thresholds | Phase 7 (before coding) | Propose: 0–39 LOW, 40–69 MEDIUM (WARN), 70–89 HIGH (ESCALATE), 90–100 CRITICAL (score alone never causes BLOCK; BLOCK requires mandatory policy rule). | **Pending** (To be proposed in Phase 7) |
+| **D5** | **WARN / ESCALATE Enforcement Defaults** | Before Phase 11 coding | Blueprint recommendation: <br>- `WARN`: forward to destination + flag in audit + add `X-ARGUS-Warning` header (`forwarded_with_warning`).<br>- `ESCALATE`: hold / do not forward + return "held for review" response (`escalated`). | **Proposed: Blueprint defaults** (Awaiting Owner confirmation) |
+| **D6** | **Header Names** (Request ID & pseudonymous session) | Phase 2 (ID), Phase 11 (session) | Proposed: `X-ARGUS-Request-ID` and `X-ARGUS-Session-ID`. | **Proposed: X-ARGUS-Request-ID** (Awaiting Owner confirmation) |
+| **D7** | **Retention Period / Deletion Rule** for synthetic test data | Phase 14 | Proposed: Test run database reset endpoint (`/api/test/reset`) enabled only in `ENVIRONMENT=test`; 30-day retention default in non-test mode. | **Pending** (To be resolved in Phase 14) |
+| **D8** | **Behavior on Audit Database Write Failure** | Phase 14 | Propose: Log error to local rotating emergency JSONL log; still execute enforcement; return 500 error in API if configured. | **Pending** (To be resolved in Phase 14) |
+| **D9** | **Admin Authentication Approach** | Phase 14 / Phase 17 | Static admin API key (`ARGUS_ADMIN_KEY`) loaded from environment for Tier 1. Role-based access control deferred to Tier 2 (Phase 18). | **Proposed: Static API Key from env** (Awaiting Owner confirmation) |
+| **D10** | **Tier 2 / Tier 3 Approvals** | Before each phase (13, 15, 18 / 16, 19) | Explicit Owner authorization required before crossing the Tier 1 cut line. | **Pending Owner Review** |
+
+---
+
+## 5. Phase Document Ownership Tracker
+
+| Document | Owning Phase | Status |
+|---|---|---|
+| `docs/project_charter.md` | Phase 0 | Created (Phase 0) |
+| `docs/assumptions_and_risks.md` | Phase 0 | Created (Phase 0) |
+| `docs/phase_status.md` | Phase 0 | Created (Phase 0) |
+| `docs/blueprint.md` | Phase 0 | Created (Phase 0, verbatim copy verified) |
+| `docs/setup.md` | Phase 1 | Pending Phase 1 |
+| `docs/testing.md` | Phase 1 | Pending Phase 1 |
+| `docs/architecture.md` | Phase 3 | Pending Phase 3 |
+| `docs/data_flow.md` | Phase 3 | Pending Phase 3 |
+| `docs/threat_model.md` | Phase 4 | Pending Phase 4 |
+| `docs/policies.md` | Phase 4 (extended Phase 18) | Pending Phase 4 |
+| `docs/supported_traffic.md` | Phase 12 (extended Phases 13, 19) | Pending Phase 12 |
+| `docs/limitations.md` | Continuous (all phases append) | Pending Phase 1 |
+| `docs/evaluation.md` | Phase 20 | Pending Phase 20 |
+| `docs/demo_script.md` | Phase 20 | Pending Phase 20 |
