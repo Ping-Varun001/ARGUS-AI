@@ -48,5 +48,15 @@
 - **Per-Detector Input Caps**: In-memory inspection is capped at 64 KB per detector input. Inputs exceeding the cap are truncated and record an explicit limitation notice.
 - **No Agent Orchestration or Multi-Agent Decision Engine**: Detectors provide primitive findings; execution within the common agent contract is implemented in Phase 5 (Content Agent), Phase 6 (Destination & Policy Agents), and Phase 8 (Orchestrator & Deterministic Decision Engine).
 
+---
+
+## Phase 5 Limitations
+- **Analysis-Only Scope**: The Content Inspection Agent produces schema-valid evidence (`AgentResult`); it has zero enforcement authority and cannot decide network actions (`ALLOW`/`BLOCK`).
+- **Honest Inspection Status**: Uninspected or partially-inspected content (`inspection_status != inspected`) is marked `AgentStatus.SKIPPED` with limitations recorded; it is never described as clean.
+- **Untrusted In-Payload Text**: Instruction-like text inside request bodies (prompt injection) is treated strictly as passive data and cannot manipulate detection logic or policy decisions.
+- **Output Capping**: Result findings are bounded to a maximum count (default: 50) per event to prevent memory exhaustion, logging truncation notices when exceeded.
+- **No Destination or Policy Evaluation**: Destination trust assessment and policy rule evaluation are deferred to Phase 6; end-to-end orchestration is deferred to Phase 8.
+
+
 
 

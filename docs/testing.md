@@ -111,17 +111,28 @@ ruff format .
 - `test_policy_json_file_roundtrip`: Verifies JSON serialization, file saving, and file loading roundtrips.
 - `test_redaction_utilities_safety`: Verifies string boundary preservation and middle masking.
 
+### F. Content Inspection Agent (`tests/unit/test_content_agent.py`)
+- `test_content_agent_synthetic_secrets_detected`: Validates detection of synthetic API keys and model provider tokens.
+- `test_content_agent_benign_text_no_findings`: Asserts zero findings and `CONTENT_INSPECTION_NO_FINDINGS` on benign text.
+- `test_content_agent_empty_and_none_content`: Asserts completed status with `CONTENT_EMPTY` on empty/None input.
+- `test_content_agent_unavailable_inspection_status_skipped`: Parametrized test across 7 uninspected statuses asserting `AgentStatus.SKIPPED`, limitation recording, and never labeling uninspected traffic clean.
+- `test_content_agent_output_findings_capped`: Asserts findings count is capped at configured maximum with truncation notices.
+- `test_content_agent_timeout_handling`: Asserts execution exceeding per-agent timeout returns `AgentStatus.TIMED_OUT` with sanitized error code.
+- `test_content_agent_exception_boundary_handling`: Asserts unhandled detector errors return `AgentStatus.FAILED` without leaking input payloads.
+- `test_content_agent_privacy_raw_content_never_logged_or_exposed`: Asserts raw secrets are absent from `AgentResult`, logs, and string representations.
+- `test_content_agent_untrusted_instruction_text_does_not_affect_detection`: Proves prompt-injection instructions inside content are treated as passive data.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 4 | Notes |
+| Command / Capability | Status in Phase 5 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (54/54) | Tests config, safe logging, destination, schemas, privacy, detectors, ReDoS, and policy. |
+| `pytest -v` (Unit tests) | **Executed & Passing** (69/69) | Tests config, safe logging, destination, schemas, privacy, detectors, ReDoS, policy, and Content Agent. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
 | `mitmproxy` proxy commands | **Untested (Deferred)** | Proxy adapter implementation begins in Phase 10. |
-| Multi-agent orchestration | **Untested (Deferred)** | Agents implemented in Phases 5–7; orchestration in Phase 8. |
+| Multi-agent orchestration | **Untested (Deferred)** | Destination & Policy agents in Phase 6; orchestration in Phase 8. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
 
