@@ -121,13 +121,15 @@ ruff format .
 - `test_content_agent_exception_boundary_handling`: Asserts unhandled detector errors return `AgentStatus.FAILED` without leaking input payloads.
 - `test_content_agent_privacy_raw_content_never_logged_or_exposed`: Asserts raw secrets are absent from `AgentResult`, logs, and string representations.
 - `test_content_agent_untrusted_instruction_text_does_not_affect_detection`: Proves prompt-injection instructions inside content are treated as passive data.
+- `test_content_agent_oversized_content_truncates_safely`: Asserts oversized content > 64KB truncates cleanly with limitations recorded.
+- `test_content_agent_malformed_content_handles_gracefully`: Asserts control characters and malformed bytes are handled gracefully.
 
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
 | Command / Capability | Status in Phase 5 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (69/69) | Tests config, safe logging, destination, schemas, privacy, detectors, ReDoS, policy, and Content Agent. |
+| `pytest -v` (Unit tests) | **Executed & Passing** (71/71) | Tests config, safe logging, destination, schemas, privacy, detectors, ReDoS, policy, and Content Agent. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |

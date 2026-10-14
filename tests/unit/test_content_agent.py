@@ -288,3 +288,41 @@ def test_content_agent_untrusted_instruction_text_does_not_affect_detection():
     assert result.findings[0].rule_id == "RULE-SYN-SEC-001"
     assert "CONTENT_FINDINGS_DETECTED" in result.reason_codes
     agent.shutdown()
+
+
+def test_content_agent_oversized_content_truncates_safely():
+    agent = ContentInspectionAgent()
+    # Content exceeding the 64KB cap (e.g. 70,000 characters)
+    oversized_text = "A" * 70000 + " ARGUS_TEST_KEY_1234567890abcdef1234567890abcdef"
+    event = make_test_event(content=oversized_text)
+    result = agent.execute(
+        AgentInput(
+            event_id=event.event_id,
+            correlation_id=event.correlation_id,
+            normalized_event=event,
+        )
+    )
+
+    assert result.status == AgentStatus.COMPLETED
+    # Limitations must record truncation notice from detector cap
+    assert any("exceeded cap of 65536" in lim for lim in result.limitations)
+    agent.shutdown()
+
+
+def test_content_agent_malformed_content_handles_gracefully():
+    agent = ContentInspectionAgent()
+    # Content with control chars, null bytes, surrogate escapes, and high unicode
+    malformed_text = "Null byte: \x00, control: \x1f\x7f, unicode: \u200b\ufffd\U0001f600\n"
+    event = make_test_event(content=malformed_text)
+    result = agent.execute(
+        AgentInput(
+            event_id=event.event_id,
+            correlation_id=event.correlation_id,
+            normalized_event=event,
+        )
+    )
+
+    assert result.status == AgentStatus.COMPLETED
+    assert len(result.findings) == 0
+    assert "CONTENT_INSPECTION_NO_FINDINGS" in result.reason_codes
+    agent.shutdown()
