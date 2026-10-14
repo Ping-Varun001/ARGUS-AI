@@ -23,3 +23,12 @@
   - HTTP/3 (QUIC) is not supported.
   - TLS certificate pinning cannot be bypassed.
   - Streaming uploads without buffering are not supported for deep content inspection.
+
+---
+
+## Phase 2 Limitations
+- **Destination Simulator Only**: Phase 2 implements only the local HTTP destination simulator, in-memory receipt log, and positive-control absence verification helper.
+- **No Active Proxy Adapter**: Network traffic is not yet routed through `mitmproxy`; requests in Phase 2 are sent directly to the destination simulator via test client.
+- **In-Memory Receipts**: Receipts are stored in-memory in the destination simulator process; persistent database storage of audit events is deferred to Phase 14.
+- **No Analysis or Decisions**: The destination simulator records incoming request metadata and hashes; it does not evaluate policy, execute agents, or generate decisions.
+

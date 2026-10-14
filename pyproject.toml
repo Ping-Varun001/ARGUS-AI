@@ -13,6 +13,9 @@ authors = [{ name = "ARGUS AI Team" }]
 dependencies = [
     "pydantic==2.10.6",
     "pydantic-settings==2.7.1",
+    "fastapi==0.115.8",
+    "uvicorn==0.34.0",
+    "httpx==0.28.1",
 ]
 
 [project.optional-dependencies]

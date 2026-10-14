@@ -1,7 +1,13 @@
 # ==============================================================================
-# ARGUS AI — Pinned Runtime Dependencies (Phase 1 Baseline)
+# ARGUS AI — Pinned Runtime Dependencies
 # Runtime: Python 3.11.x
 # ==============================================================================
 
+# Core Configuration & Validation (Phase 1)
 pydantic==2.10.6
 pydantic-settings==2.7.1
+
+# Destination Simulator & HTTP Services (Phase 2)
+fastapi==0.115.8
+uvicorn==0.34.0
+httpx==0.28.1
