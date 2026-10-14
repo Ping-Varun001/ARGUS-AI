@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 2 — Controlled Destination and Receipt Log
+- **Current Phase**: Phase 3 — Schemas and Analysis API
 - **Current Status**: Awaiting Owner Review
-- **Repository Branch**: `phase-02-destination-simulator`
-- **Baseline LOC**: ~550 LOC
+- **Repository Branch**: `phase-03-schemas-and-api`
+- **Baseline LOC**: ~1100 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -27,7 +27,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **0** | **Workspace Audit and Charter** | Tier 1 | None | 2026-10-15 | **Awaiting Owner Review** | Baseline inspected; charter, risks, tracker, blueprint copy, AGENTS.md created; 0 LOC app code. |
 | **1** | Repository & Dev Foundation | Tier 1 | Phase 0 | 2026-10-17 | **Awaiting Owner Review** | Clean setup follows README; 18/18 tests pass; secrets ignored & redacted; D1 resolved (Python 3.11.7); 0 later-phase features. |
 | **2** | Controlled Destination & Receipt Log | Tier 1 | Phase 1 | 2026-10-19 | **Awaiting Owner Review** | Independent destination simulator operational; receipts store SHA256 only; reset test-only protected; positive control absence helper verified (30/30 tests pass). |
-| **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | Pending | FastAPI app with Pydantic contracts; transient content handling; health/analysis schema tests pass. |
+| **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | **Awaiting Owner Review** | Pydantic contracts stable & tested; tripartite enums fixed; transient content privacy verified (absent in repr/dump/JSON/DB); auth enforced on /api/v1/analyze; placeholder clearly marked (39/39 tests pass). |
 | **4** | Detector Library & Policy Config | Tier 1 | Phase 3 | 2026-10-23 | Pending | Deterministic regex/pattern detectors; linear-time ReDoS tests; policy loader & validator tests pass. |
 | **5** | Content Inspection Agent | Tier 1 | Phase 4 | 2026-10-25 | Pending | Content Agent returns structured findings; redaction works; bounded execution tests pass. |
 | **6** | Destination Trust & Policy Agents | Tier 1 | Phases 4, 5 | 2026-10-27 | Pending | Destination categorizer & policy evaluation agents return structured findings; rule precedence verified. |
@@ -75,8 +75,8 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | `docs/blueprint.md` | Phase 0 | Created (Phase 0, verbatim copy verified) |
 | `docs/setup.md` | Phase 1 | Created (Phase 1) |
 | `docs/testing.md` | Phase 1 | Created (Phase 1) |
-| `docs/architecture.md` | Phase 3 | Pending Phase 3 |
-| `docs/data_flow.md` | Phase 3 | Pending Phase 3 |
+| `docs/architecture.md` | Phase 3 | Created (Phase 3) |
+| `docs/data_flow.md` | Phase 3 | Created (Phase 3) |
 | `docs/threat_model.md` | Phase 4 | Pending Phase 4 |
 | `docs/policies.md` | Phase 4 (extended Phase 18) | Pending Phase 4 |
 | `docs/supported_traffic.md` | Phase 12 (extended Phases 13, 19) | Pending Phase 12 |

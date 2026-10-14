@@ -1,0 +1,161 @@
+# ARGUS AI — System Architecture Specification
+
+> **Phase**: Established in Phase 3 (Updated whenever architecture or contracts change)  
+> **Source of Truth**: [`docs/blueprint.md`](blueprint.md)
+
+---
+
+## 1. Architectural Philosophy and Trust Boundaries
+ARGUS AI is an enterprise sensitive-data protection and insider-risk research platform. It enforces deterministic security policies on network traffic through an inline **Proxy Security Gateway** (`mitmproxy`), while delegating deep content and behavioral inspection to an isolated **FastAPI Analysis API** that orchestrates specialized analysis agents.
+
+### Core Trust Boundaries
+1. **Client Traffic is Untrusted**: All headers, payloads, query strings, and documents originating from clients are treated as untrusted inputs.
+2. **Analysis Service is Local and Authenticated**: The Analysis API binds exclusively to `127.0.0.1` and requires an internal pre-shared secret header (`X-ARGUS-API-Key`) to prevent unauthorized local processes from forging decisions or accessing analysis endpoints.
+3. **Transient Content Lifecycle**: The inspectable body payload exists strictly in-memory within the `inspectable_content` field of `NormalizedEvent` during an active analysis call. It is **never** written to persistent logs, error traces, debug representations (`__repr__`), database tables, or dashboard views.
+4. **Agents Return Structured Evidence, Never Enforcement**: Analysis agents return schema-validated findings (`Finding`), reason codes, and limitations (`AgentResult`). Agents never execute network actions or make final allow/block decisions.
+5. **Deterministic Decision Authority**: The Deterministic Decision Engine has final, exclusive authority over security decisions. Mandatory policy rules cannot be overridden by risk scores, agent opinions, or LLM explanations.
+6. **Enforcement is Independently Proven**: A request is proven blocked only when the independent destination simulator receipt log confirms its absence after passing a positive-control reachability check.
+
+---
+
+## 2. Logical Architecture and Staged Pipeline
+
+```text
+[Explicitly Configured Test Client]
+               |
+               v
+ [Proxy Security Gateway: mitmproxy] (Phase 10 & 11)
+               |
+   Assigns Correlation ID (`X-ARGUS-Request-ID`)
+   Extracts transient body & sets `inspection_status`
+               |
+               v
+     [Analysis API: FastAPI] (Phase 3)
+   Authenticated via `X-ARGUS-API-Key`
+               |
+               v
+        [Orchestrator] (Phase 8)
+               |
+ +-------------+-------------+
+ | STAGE 1 (Concurrent)      |
+ | - Content Inspection Agent| (Phase 5)
+ | - Destination Trust Agent | (Phase 6)
+ | - Behavior Risk Agent     | (Phase 15)
+ +-------------+-------------+
+               |
+               v
+ +---------------------------+
+ | STAGE 2 (Dependent)       |
+ | - Policy Evaluation Agent | (Phase 6)
+ +---------------------------+
+               |
+               v
+ +---------------------------+
+ | STAGE 3 (Dependent)       |
+ | - Risk Assessment Agent   | (Phase 7)
+ | - Deterministic Engine    | (Phase 8 - Authority)
+ +---------------------------+
+               |
+               v
+ +---------------------------+
+ | STAGE 4 (Post-Decision)   |
+ | - Explanation Agent       | (Phase 7 - Grounds why)
+ +---------------------------+
+               |
+               v
+ [Proxy Adapter Enforcement] (Phase 11)
+        /              \
+       v                v
+[Controlled Destination] [Audit Database: PostgreSQL] (Phase 14)
+       |                        |
+       v                        v
+[Independent Receipt Log] [Admin Dashboard] (Phase 17)
+```
+
+---
+
+## 3. Immutable Tripartite Status Model
+ARGUS AI enforces strict conceptual and schema separation across three orthogonal status dimensions:
+
+### 3.1 `policy_decision`
+The deterministic outcome decided by the Deterministic Decision Engine:
+- `ALLOW`: Traffic is permitted to proceed upstream.
+- `WARN`: Traffic is forwarded with warning metadata/headers or flagged.
+- `BLOCK`: Traffic is rejected before upstream transmission; client receives HTTP 403.
+- `ESCALATE`: Traffic is held for review or blocked pending administrative authorization.
+
+### 3.2 `inspection_status`
+The factual state of request body content visibility:
+- `inspected`: Full request body was parsed and inspected by content detectors.
+- `metadata_only`: Only connection metadata (SNI, port, IP) was visible (e.g. ordinary HTTPS CONNECT tunnel).
+- `unsupported_content_type`: Payload MIME type or binary format is unsupported.
+- `unsupported_protocol`: Protocol (e.g., HTTP/3 QUIC) is unsupported.
+- `body_too_large`: Payload exceeded `max_request_body_bytes`.
+- `extraction_failed`: Document/stream decompression or text extraction failed.
+- `not_attempted`: Inspection was skipped by policy (e.g. static safe assets).
+- `analysis_unavailable`: **Normative Definition**: The analysis service could not be reached, timed out, or returned an unusable response, meaning inspection never occurred. *(Note: An individual failed agent does NOT cause `analysis_unavailable`; individual agent failures are captured in `AgentResult` and set `analysis_complete=false`)*.
+
+### 3.3 `enforcement_status`
+The factual network action executed by the proxy gateway:
+- `forwarded`: Request was forwarded to the destination.
+- `blocked`: Request was terminated before upstream connect.
+- `warning_returned`: Client received a warning response.
+- `forwarded_with_warning`: Request was forwarded to upstream AND flagged with `X-ARGUS-Warning`.
+- `escalated`: Request was held or rejected pending escalation review.
+- `enforcement_failed`: Network error occurred during enforcement.
+- `not_applicable`: Enforcement was not required or applicable.
+
+---
+
+## 4. Stable Pydantic Data Contracts
+
+### 4.1 `NormalizedEvent`
+Standardized request envelope passed from proxy adapter to Analysis API:
+- `event_id`: Unique UUID.
+- `correlation_id`: Correlation UUID propagated across proxy logs, API calls, audit records, and destination receipts.
+- `schema_version`: Contract schema version (`"1.0"`).
+- `timestamp_utc`: Event normalization time.
+- `source_type`: Origin tag (`"proxy"`, `"test_client"`).
+- `method`, `scheme`, `destination_host`, `destination_port`, `sanitized_path`, `content_type`, `content_length`.
+- `inspection_status`: Factual visibility state.
+- `extraction_status`: State of document text extraction.
+- `pseudonymous_session_id`: Optional allowlisted session ID.
+- `content_fingerprint`: Optional SHA256 content fingerprint.
+- `metadata`: Allowlisted metadata dictionary.
+- **`inspectable_content`**: In-memory transient string (`exclude=True`, `repr=False`).
+
+### 4.2 `Finding`
+Discrete sensitive-data match returned by detectors or agents:
+- `finding_id`: Unique identifier (e.g. `fnd-abc123`).
+- `detector_name`, `category`, `confidence` (0.0 to 1.0), `severity` (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
+- `redacted_evidence`: Masked evidence excerpt (never raw plaintext secret).
+- `start_offset`, `end_offset`: Text character bounds.
+- `metadata`: Extra details (e.g. match count, pattern ID).
+
+### 4.3 `AgentResult`
+Standardized output of each analysis agent:
+- `agent_name`: Agent identifier.
+- `status`: `completed` | `skipped` | `failed` | `timed_out`.
+- `latency_ms`: Execution time in milliseconds.
+- `findings`: List of `Finding` models.
+- `reason_codes`: Machine-readable justification codes.
+- `limitations`: Execution caveats or unsupported elements.
+- `error_code`: Sanitized error code if failed.
+
+### 4.4 `AnalysisResponse`
+Response returned by Analysis API to proxy gateway:
+- `event_id`, `correlation_id`, `schema_version`.
+- `policy_decision`: Authoritative decision (`ALLOW`, `WARN`, `BLOCK`, `ESCALATE`).
+- `risk_score`: Calibrated 0–100 score (nullable if assessment failed).
+- `risk_level`: Severity tier.
+- `matched_rule_ids`: Matched policy rule identifiers.
+- `reason_codes`: Decision justification codes.
+- `agent_results`: Individual agent execution results.
+- `inspection_status`: Factual inspection status.
+- `analysis_complete`: Boolean (false if any agent failed/timed out).
+- `explanation`: Auditable evidence-grounded summary.
+- `is_placeholder`: Boolean flag indicating Phase 3 baseline response.
+
+### 4.5 `EnforcementResult`
+Record of actual network action executed by proxy adapter:
+- `event_id`, `correlation_id`, `policy_decision`, `enforcement_status`, `enforcement_action`, `enforcement_error_code`, `proxy_response_status`, `destination_test_receipt_id`, `enforced_at`.

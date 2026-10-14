@@ -83,16 +83,28 @@ ruff format .
 - `test_positive_control_detects_received_request`: Asserts helper returns `RECEIVED` if target request arrived at destination.
 - `test_positive_control_inconclusive_when_destination_dead`: Asserts helper returns `INCONCLUSIVE` (never `CONFIRMED_ABSENT`) when destination is unreachable or down.
 
+### D. Schemas, Contracts & Analysis API (`tests/unit/test_schemas_and_api.py`)
+- `test_enum_immutability_and_values`: Asserts tripartite enums (`PolicyDecision`, `InspectionStatus`, `EnforcementStatus`, `AgentStatus`) contain exact required values.
+- `test_finding_and_agent_result_contract`: Asserts `Finding` and `AgentResult` validate confidence ranges and field types.
+- `test_enforcement_result_contract`: Asserts `EnforcementResult` validates all enforcement tracking attributes.
+- `test_transient_inspectable_content_privacy_invariants`: Asserts `inspectable_content` is strictly absent from `__repr__`, `__str__`, `model_dump()`, `model_dump_json()`, and `to_persistence_model()`.
+- `test_api_health_and_readiness`: Asserts `/health` and `/health/ready` return 200 OK.
+- `test_analysis_endpoint_requires_auth`: Asserts `/api/v1/analyze` rejects missing and invalid `X-ARGUS-API-Key` with HTTP 401.
+- `test_analysis_endpoint_placeholder_response`: Asserts successful `/api/v1/analyze` returns clearly marked placeholder (`is_placeholder=True`, `reason_codes=["PHASE_3_PLACEHOLDER_NO_AGENTS"]`).
+- `test_analysis_endpoint_payload_size_limits`: Asserts payloads exceeding configured limits return HTTP 413.
+- `test_analysis_endpoint_validation_error_sanitization`: Asserts schema validation errors return clean HTTP 422 without raw input leakage.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 2 | Notes |
+| Command / Capability | Status in Phase 3 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (30/30) | Tests config, safe logging, destination simulator, and positive control. |
+| `pytest -v` (Unit tests) | **Executed & Passing** (39/39) | Tests config, safe logging, destination, schemas, privacy, and Analysis API. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, and bugbear rules. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
+| `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
 | `mitmproxy` proxy commands | **Untested (Deferred)** | Proxy adapter implementation begins in Phase 10. |
-| `fastapi` analysis API | **Untested (Deferred)** | Core Analysis API endpoints implementation begins in Phase 3. |
+| Multi-agent detectors / orchestration | **Untested (Deferred)** | Detectors implemented in Phase 4; agents in Phases 5–8. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
 
