@@ -42,6 +42,20 @@ class Settings(BaseSettings):
         default=8080,
         description="Port for mitmproxy gateway.",
     )
+    intercept_hosts: list[str] = Field(
+        default_factory=list,
+        description="Explicit host patterns to intercept. Empty scopes to destination.",
+    )
+
+    # Controlled Destination Simulator Configuration
+    destination_host: str = Field(
+        default="127.0.0.1",
+        description="Controlled destination simulator host.",
+    )
+    destination_port: int = Field(
+        default=8081,
+        description="Port for the controlled destination simulator.",
+    )
 
     # Analysis API Service Configuration
     analysis_api_host: str = Field(
@@ -97,7 +111,7 @@ class Settings(BaseSettings):
         description="Maximum structured findings permitted per agent before truncation.",
     )
 
-    @field_validator("proxy_port", "analysis_api_port")
+    @field_validator("proxy_port", "analysis_api_port", "destination_port")
     @classmethod
     def validate_port(cls, v: int) -> int:
         """Validate network port range."""

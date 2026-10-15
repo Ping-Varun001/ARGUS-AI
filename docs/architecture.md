@@ -30,7 +30,7 @@ ARGUS AI is an enterprise sensitive-data protection and insider-risk research pl
    Extracts transient body & sets `inspection_status`
                |
                v
-     [Analysis API: FastAPI] (Phase 3)
+     [Analysis API: FastAPI] (Phase 3 / Integrated Phase 9)
    Authenticated via `X-ARGUS-API-Key`
                |
                v
@@ -154,7 +154,7 @@ Response returned by Analysis API to proxy gateway:
 - `inspection_status`: Factual inspection status.
 - `analysis_complete`: Boolean (false if any agent failed/timed out).
 - `explanation`: Auditable evidence-grounded summary.
-- `is_placeholder`: Boolean flag indicating Phase 3 baseline response.
+- `is_placeholder`: Boolean flag (`False` for live Phase 9 pipeline; was `True` in Phase 3 placeholder).
 
 ### 4.5 `EnforcementResult`
 Record of actual network action executed by proxy adapter:
@@ -219,5 +219,19 @@ Record of actual network action executed by proxy adapter:
 - **Exclusive Authority**: Sole final authority for `ALLOW`, `WARN`, `BLOCK`, `ESCALATE`.
 - **Strict Precedence Rows (1 to 7)**: Evaluates Rows 1 to 7 monotonically (`BLOCK` > `ESCALATE` > `WARN` > `ALLOW`). Later rows may only make the outcome stricter, never more lenient.
 - **Supremacy Invariants**: Mandatory `BLOCK` rules (Row 2) unconditionally override low risk scores, benign findings, and downstream agent failures.
+
+---
+
+## 7. Proxy Gateway Adapter (Phase 10)
+
+### 7.1 Thin Proxy Adapter (`ArgusProxyAdapter`)
+- **Integration**: Plugs directly into `mitmproxy` via native async lifecycle hooks (`request`, `response`, `error`, `running`, `done`).
+- **Bound Locally**: Binds exclusively to localhost (`127.0.0.1`), configured strictly for explicit local test clients and controlled destinations.
+- **Scope Restriction**: Enforces `is_in_scope()` filtering to prevent intercepting unrelated machine traffic.
+- **Correlation Preservation**: Preserves client-supplied `X-ARGUS-Request-ID` unchanged (does not add duplicate headers). Generates fallback correlation ID when absent.
+- **Safe Forwarding**: Forwards supported safe requests to destination simulator and verifies transit via proxy seen IDs and independent destination receipts.
+- **Upstream Error Handling**: Traps connection failures and returns HTTP 502 Bad Gateway with correlated error logging.
+- **Bypass Detection Standard**: Forwarding proof requires presence in both independent destination receipts AND proxy gateway correlation logs.
+
 
 

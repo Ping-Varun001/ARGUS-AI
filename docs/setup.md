@@ -114,4 +114,46 @@ Endpoints exposed:
 - `GET http://127.0.0.1:8000/health/ready` (Readiness probe)
 - `POST http://127.0.0.1:8000/api/v1/analyze` (Authenticated analysis endpoint; requires `X-ARGUS-API-Key` header)
 
+---
+
+## 7. Running the Proxy Gateway and Test Client Proxy Configuration
+
+### 7.1 Running the Standalone Proxy Gateway
+To start the mitmproxy gateway adapter:
+```bash
+python scripts/run_proxy.py --host 127.0.0.1 --port 8080 --log-level INFO
+```
+
+### 7.2 Explicit Test Client Proxy Configuration
+All test clients must explicitly configure proxy routing to direct traffic through the gateway:
+- **Python (httpx)**:
+  ```python
+  import httpx
+  client = httpx.Client(proxy="http://127.0.0.1:8080", timeout=5.0)
+  resp = client.post("http://127.0.0.1:8081/destination/synthetic", headers={"X-ARGUS-Request-ID": "req-001"})
+  ```
+- **cURL**:
+  ```bash
+  curl -x http://127.0.0.1:8080 -H "X-ARGUS-Request-ID: req-001" http://127.0.0.1:8081/destination/synthetic
+  ```
+- **Environment Variables**:
+  ```bash
+  export HTTP_PROXY="http://127.0.0.1:8080"
+  export NO_PROXY=""  # Critical: Prevents clients from bypassing localhost
+  ```
+
+### 7.3 Localhost Bypass Pitfall and Bypass Detection
+Standard HTTP libraries and web browsers frequently bypass configured proxies when addressing `localhost` or `127.0.0.1`.
+- **Detection Standard**: A test request is proven to have transited the gateway **only** when its `X-ARGUS-Request-ID` appears in both the independent destination receipt log AND the proxy gateway's seen correlation IDs (`seen_request_ids` / proxy logs).
+- **Scope Restriction**: The gateway binds strictly to `127.0.0.1` and intercepts only configured destination hosts (`intercept_hosts`). Unrelated machine traffic is not intercepted.
+
+### 7.4 TLS Certificate Requirements and Limitations
+- **HTTP Traffic**: Operates without TLS certificates.
+- **HTTPS Interception**: mitmproxy dynamically signs certificates using its local CA located at `~/.mitmproxy/mitmproxy-ca-cert.pem`. For HTTPS testing, clients must configure CA trust:
+  ```python
+  client = httpx.Client(proxy="http://127.0.0.1:8080", verify="~/.mitmproxy/mitmproxy-ca-cert.pem")
+  ```
+- **Limitations**: In Phase 10, deep HTTPS body inspection is not claimed. Certificate pinning cannot be bypassed, and HTTP/3 (QUIC) is unsupported.
+
+
 
