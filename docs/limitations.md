@@ -101,6 +101,16 @@
 - **No HTTPS Body-Inspection Claims**: Phase 10 operates over HTTP; deep HTTPS inspection is not performed, certificate pinning cannot be bypassed, and HTTP/3 (QUIC) is unsupported.
 - **In-Memory Receipts Only**: Receipt records are stored in-memory in the destination simulator; persistent PostgreSQL event storage is deferred to Phase 14.
 
+---
+
+## Phase 11 Limitations
+- **Interim JSONL Enforcement Log**: Phase 11 writes audit events to an append-only local JSONL file (`data/enforcement.jsonl`). Relational indexing, multi-tenant persistence, and querying APIs are deferred to Phase 14 (PostgreSQL audit database). Do not claim relational database capabilities in Phase 11.
+- **Hard Body-Size Cap**: Payloads exceeding `max_request_body_bytes` (1 MB default) are not buffered or decoded; they are categorized as `InspectionStatus.BODY_TOO_LARGE`. Detailed status classification for streaming, decompression, and multipart boundaries is refined in Phase 12.
+- **No Interactive Approval Workflow for ESCALATE**: In Phase 11, `ESCALATE` halts the request before forwarding and returns HTTP 403 Forbidden ("held for administrative review"). Because no user/admin release workflow exists, this effectively blocks traffic with an escalation reason code.
+- **Fail-Closed Trade-off**: When the Analysis API is unavailable, the proxy cannot inspect or evaluate traffic. In `fail_closed` mode, the proxy refuses **ALL in-scope traffic** (HTTP 503 Service Unavailable), not just prohibited content.
+- **No Document Text Extraction**: Parsing of PDF, DOCX, or archive attachments is deferred to Phase 13.
+
+
 
 
 

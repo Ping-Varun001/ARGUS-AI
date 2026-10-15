@@ -82,6 +82,14 @@ class Settings(BaseSettings):
         default="fail_closed",
         description="Proxy behavior when the analysis service is unreachable.",
     )
+    analysis_api_enabled: bool = Field(
+        default=False,
+        description="Enable proxy analysis API calls and deterministic enforcement.",
+    )
+    enforcement_log_path: str = Field(
+        default="data/enforcement.jsonl",
+        description="Path to append-only JSONL enforcement log.",
+    )
 
     # Header Names (Standardized)
     request_id_header: str = Field(

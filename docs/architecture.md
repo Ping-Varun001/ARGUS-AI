@@ -222,9 +222,9 @@ Record of actual network action executed by proxy adapter:
 
 ---
 
-## 7. Proxy Gateway Adapter (Phase 10)
+## 7. Proxy Gateway Adapter (Phase 10 & 11)
 
-### 7.1 Thin Proxy Adapter (`ArgusProxyAdapter`)
+### 7.1 Proxy Adapter Lifecycle (`ArgusProxyAdapter`)
 - **Integration**: Plugs directly into `mitmproxy` via native async lifecycle hooks (`request`, `response`, `error`, `running`, `done`).
 - **Bound Locally**: Binds exclusively to localhost (`127.0.0.1`), configured strictly for explicit local test clients and controlled destinations.
 - **Scope Restriction**: Enforces `is_in_scope()` filtering to prevent intercepting unrelated machine traffic.
@@ -233,5 +233,35 @@ Record of actual network action executed by proxy adapter:
 - **Upstream Error Handling**: Traps connection failures and returns HTTP 502 Bad Gateway with correlated error logging.
 - **Bypass Detection Standard**: Forwarding proof requires presence in both independent destination receipts AND proxy gateway correlation logs.
 
+---
 
+## 8. Proxy Network Enforcement and Failure Policy (Phase 11)
 
+### 8.1 Request Normalization and Hygiene (`normalizer.py`)
+- **Allowlisted Fields**: Normalizes method (uppercase), scheme (lowercase), host, port, sanitized path, content type, content length.
+- **URL Path Sanitization**: Strips sensitive query strings and query parameter values from URL paths (`sanitized_path`) to prevent credential leakage in logs and models.
+- **Pseudonymous Session ID**: Extracted strictly from the single agreed header `X-ARGUS-Session-ID` (Owner Decision D6). Absent header normalizes to `None` ("no session").
+- **Hard Body-Size Cap**: Enforces `max_request_body_bytes` (default 1 MB). Payloads exceeding the cap are marked `InspectionStatus.BODY_TOO_LARGE` without buffering or text decoding.
+- **Metadata Sanitization**: Strictly excludes sensitive authentication headers (`Authorization`, `Cookie`, `Proxy-Authorization`, `X-ARGUS-API-Key`) from event metadata.
+
+### 8.2 Async Analysis Client Communication
+- **Async Client**: Utilizes `httpx.AsyncClient` inside the asynchronous `request()` hook.
+- **Shared-Secret Authentication**: Calls `/api/v1/analyze` passing the pre-shared secret header `X-ARGUS-API-Key`.
+- **Strict Timeouts**: Configured with `analysis_timeout_seconds` (default 5.0s) to bound proxy latency.
+
+### 8.3 Concrete Network Enforcement (Owner Decision D5)
+- **ALLOW**: Forwards request upstream without modification. Enforcement status: `forwarded`.
+- **BLOCK**: Halts flow before upstream connection; returns HTTP 403 Forbidden with structured refusal details (`detail`, `rule_ids`, `reason_codes`, `correlation_id`). Enforcement status: `blocked`.
+- **WARN**: Forwards request upstream with warning (`forwarded_with_warning`). Injects `X-ARGUS-Warning` header into upstream request and downstream client response; flags in metadata.
+- **ESCALATE**: Halts flow before upstream connection; returns HTTP 403 Forbidden with `"held for administrative review"`. Enforcement status: `escalated`.
+
+### 8.4 Configurable Failure Policy (Owner Decision D3)
+When analysis is unavailable (outages, timeouts, schema mismatch, auth failure):
+- **`fail_closed` (Default)**: Refuses ALL in-scope requests before upstream forwarding; returns HTTP 503 Service Unavailable. Invariant: Invalid analysis responses never silently become ALLOW.
+- **`fail_open`**: Forwards in-scope requests upstream to preserve availability.
+- **Audit Flagging**: Marks `is_failure_policy: true` and logs descriptive error codes (e.g. `ANALYSIS_SERVICE_OUTAGE`, `ANALYSIS_SERVICE_TIMEOUT`, `ANALYSIS_AUTH_FAILURE`, `ANALYSIS_SCHEMA_MISMATCH`).
+
+### 8.5 Append-Only JSONL Enforcement Logger (`EnforcementLogger`)
+- Writes immutable operational audit entries to `data/enforcement.jsonl` prior to the introduction of the PostgreSQL database in Phase 14.
+- Every entry contains the unique request correlation ID, separate `policy_decision` and `enforcement_status` fields, action description, response status, failure policy flags, and rule IDs.
+- Transient-content privacy guarantee: Raw inspectable content and sensitive headers are strictly excluded.

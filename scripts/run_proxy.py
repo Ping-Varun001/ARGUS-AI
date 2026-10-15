@@ -16,6 +16,7 @@ if _SRC_DIR not in sys.path:
 
 from argus_ai.config import get_settings  # noqa: E402
 from argus_ai.logging_config import configure_logging  # noqa: E402
+from argus_ai.proxy.addon import ArgusProxyAdapter  # noqa: E402
 from argus_ai.proxy.server import ProxyServer  # noqa: E402
 
 
@@ -45,17 +46,31 @@ def main() -> None:
         default=None,
         help="Target host to intercept (can be repeated)",
     )
+    parser.add_argument(
+        "--no-analysis",
+        action="store_true",
+        default=False,
+        help="Disable Analysis API enforcement and operate in pure forwarding mode",
+    )
     args = parser.parse_args()
 
     configure_logging(log_level=args.log_level, environment=settings.environment)
 
+    adapter = ArgusProxyAdapter(
+        settings=settings,
+        intercept_hosts=args.intercept_hosts,
+        enable_analysis=not args.no_analysis,
+    )
+
     server = ProxyServer(
         settings=settings,
+        addon=adapter,
         host=args.host,
         port=args.port,
     )
 
     print(f"[*] Starting ARGUS AI Proxy Gateway on http://{args.host}:{args.port}")
+    print(f"[*] Analysis Enforcement: {'ENABLED' if not args.no_analysis else 'DISABLED'}")
     server.start()
 
     try:
