@@ -127,6 +127,34 @@ class Settings(BaseSettings):
         description="Maximum structured findings permitted per agent before truncation.",
     )
 
+    # Document Extraction Limits (Phase 13)
+    max_pdf_pages: int = Field(
+        default=100,
+        description="Maximum pages in a PDF document permitted for parsing.",
+    )
+    max_docx_entries: int = Field(
+        default=500,
+        description="Maximum ZIP archive entries permitted in a DOCX container.",
+    )
+    max_extracted_text_bytes: int = Field(
+        default=1_048_576,  # 1 MB
+        description="Maximum cumulative extracted text size (in bytes) across parsed documents.",
+    )
+    document_extraction_timeout_seconds: float = Field(
+        default=3.0,
+        description=(
+            "Maximum execution time (in seconds) for isolated document extraction subprocess."
+        ),
+    )
+    max_multipart_parts: int = Field(
+        default=10,
+        description="Maximum allowable parts in a multipart/form-data upload payload.",
+    )
+    max_docx_decompression_ratio: float = Field(
+        default=50.0,
+        description="Maximum allowed expansion ratio for DOCX zip archive members.",
+    )
+
     @field_validator("proxy_port", "analysis_api_port", "destination_port")
     @classmethod
     def validate_port(cls, v: int) -> int:

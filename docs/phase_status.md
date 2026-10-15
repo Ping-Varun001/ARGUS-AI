@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 12 — Inspection Status, Limits, and Robust Request Handling
-- **Current Status**: Complete (Awaiting Owner Review)
-- **Repository Branch**: `phase-12-inspection-status`
-- **Baseline LOC**: ~9700 LOC
+- **Current Phase**: Phase 13 — PDF and DOCX Inspection
+- **Current Status**: In Progress
+- **Repository Branch**: `phase-13-document-inspection`
+- **Baseline LOC**: ~10400 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -37,7 +37,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **10** | **Minimal mitmproxy Adapter** | Tier 1 | Phases 2, 9 | 2026-11-04 | **Complete** | Thin mitmproxy adapter with async hooks; safe forwarding verified via independent destination receipts; correlation logs verified; bypass detection tested; clean start/stop (173/173 tests pass). |
 | **11** | **Proxy Enforcement & Failure Policy** | Tier 1 | Phase 10 | 2026-11-06 | **Complete** | Proven block/escalate via destination non-receipt + positive control; WARN forwarded_with_warning; fail-closed/open explicit; interim JSONL enforcement log operational (205/205 tests pass). |
 | **12** | **Inspection Status & Request Handling** | Tier 1 | Phase 11 | 2026-11-08 | **Complete** | All 8 tripartite inspection statuses classified; streaming decompression with hard byte and bomb expansion caps; CONNECT metadata-only verified; D2 matrix verified; docs/supported_traffic.md written (242/242 tests pass). |
-| **13** | PDF and DOCX Inspection | Tier 2 | Phase 12 | 2026-11-10 | Pending | Supported PDF/DOCX text extracted; zip/PDF bomb protection; isolated subprocess parsing. |
+| **13** | **PDF and DOCX Inspection** | Tier 2 | Phase 12 | 2026-11-10 | **Complete** | Supported documents reach deterministic inspection within limits and are enforced via real proxy path with destination receipts; isolated subprocess parsing; zip bomb defense; unsupported cases explicit (272/272 tests pass). |
 | **14** | Audit Database & Event Query API | Tier 1 | Phase 12 | 2026-11-12 | Pending | PostgreSQL schema; sanitized audit persistence; correlation query API; no raw content stored. |
 | **15** | Behavior / Insider-Risk Agent | Tier 2 | Phase 14 | 2026-11-14 | Pending | Historical context / session analysis; risk aggregation updates; deterministic baseline fallback. |
 | **16** | Optional LLM Provider & AI Capabilities | Tier 3 | Phase 8 | 2026-11-16 | Pending | Mock & real LLM provider adapter; strict schema validation; offline test independence preserved. |
@@ -61,7 +61,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **D7** | **Retention Period / Deletion Rule** for synthetic test data | Phase 14 | Proposed: Test run database reset endpoint (`/api/test/reset`) enabled only in `ENVIRONMENT=test`; 30-day retention default in non-test mode. | **Pending** (To be resolved in Phase 14) |
 | **D8** | **Behavior on Audit Database Write Failure** | Phase 14 | Propose: Log error to local rotating emergency JSONL log; still execute enforcement; return 500 error in API if configured. | **Pending** (To be resolved in Phase 14) |
 | **D9** | **Admin Authentication Approach** | Phase 14 / Phase 17 | Static admin API key (`ARGUS_ADMIN_KEY`) loaded from environment for Tier 1. Role-based access control deferred to Tier 2 (Phase 18). | **Proposed: Static API Key from env** (Awaiting Owner confirmation) |
-| **D10** | **Tier 2 / Tier 3 Approvals** | Before each phase (13, 15, 18 / 16, 19) | Explicit Owner authorization required before crossing the Tier 1 cut line. | **Pending Owner Review** |
+| **D10** | **Tier 2 / Tier 3 Approvals** | Before each phase (13, 15, 18 / 16, 19) | Explicit Owner authorization required before crossing the Tier 1 cut line. | **Resolved: Project Owner explicitly approved Tier 2 Phase 13 (PDF and DOCX Inspection) to proceed.** |
 
 ---
 
