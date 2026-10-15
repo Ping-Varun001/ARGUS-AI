@@ -219,10 +219,10 @@ def test_analysis_endpoint_requires_auth(api_client):
 
 
 @pytest.mark.unit
-def test_analysis_endpoint_placeholder_response(api_client):
-    """Verify /api/v1/analyze returns clearly marked placeholder response."""
+def test_analysis_endpoint_real_pipeline_response(api_client):
+    """Verify /api/v1/analyze returns real pipeline response (placeholder is gone)."""
     event = NormalizedEvent(
-        destination_host="api.external.com",
+        destination_host="approved.corp.local",
         destination_port=443,
         method="POST",
         content_type="application/json",
@@ -242,14 +242,13 @@ def test_analysis_endpoint_placeholder_response(api_client):
     data = resp.json()
     analysis_resp = AnalysisResponse.model_validate(data)
 
-    assert analysis_resp.is_placeholder is True
+    assert analysis_resp.is_placeholder is False
     assert analysis_resp.event_id == event.event_id
     assert analysis_resp.correlation_id == event.correlation_id
     assert analysis_resp.policy_decision == PolicyDecision.ALLOW
-    assert analysis_resp.risk_score is None
-    assert "PLACEHOLDER" in analysis_resp.explanation
-    assert analysis_resp.analysis_complete is False
-    assert "PHASE_3_PLACEHOLDER_NO_AGENTS" in analysis_resp.reason_codes
+    assert analysis_resp.analysis_complete is True
+    assert len(analysis_resp.agent_results) == 7
+    assert "ALLOW" in analysis_resp.explanation
 
 
 @pytest.mark.unit

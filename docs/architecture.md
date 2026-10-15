@@ -30,7 +30,7 @@ ARGUS AI is an enterprise sensitive-data protection and insider-risk research pl
    Extracts transient body & sets `inspection_status`
                |
                v
-     [Analysis API: FastAPI] (Phase 3)
+     [Analysis API: FastAPI] (Phase 3 / Integrated Phase 9)
    Authenticated via `X-ARGUS-API-Key`
                |
                v
@@ -154,7 +154,7 @@ Response returned by Analysis API to proxy gateway:
 - `inspection_status`: Factual inspection status.
 - `analysis_complete`: Boolean (false if any agent failed/timed out).
 - `explanation`: Auditable evidence-grounded summary.
-- `is_placeholder`: Boolean flag indicating Phase 3 baseline response.
+- `is_placeholder`: Boolean flag (`False` for live Phase 9 pipeline; was `True` in Phase 3 placeholder).
 
 ### 4.5 `EnforcementResult`
 Record of actual network action executed by proxy adapter:

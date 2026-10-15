@@ -189,20 +189,39 @@ ruff format .
 - `test_orchestrator_malformed_agent_output_sanitized`: Proves malformed non-Pydantic agent output is safely handled as `AgentStatus.FAILED` without crashing pipeline.
 - `test_orchestrator_explanation_after_decision`: Proves Stage 5 explanation agent executes post-decision and grounds explanation in the actual decision from Stage 4.
 
+### J. Analysis API End-to-End Tests (`tests/integration/test_analysis_api_e2e.py`)
+- `test_api_safe_event`: Asserts clean event against approved destination produces `ALLOW`, `risk_score=0.0`, all 7 agents recorded, and `is_placeholder=False`.
+- `test_api_prohibited_destination_event`: Asserts prohibited destination produces unconditional mandatory `BLOCK` (`POL-MAND-PROHIB-001`) with row 2 decision.
+- `test_api_mandatory_policy_secret_detection`: Asserts synthetic secret in inspectable content produces unconditional mandatory `BLOCK` (`POL-MAND-SEC-001`).
+- `test_api_ambiguous_advisory_policy_event`: Asserts advisory email detection triggers advisory `WARN` (`POL-ADV-WARN-EMAIL`).
+- `test_api_unknown_destination_metadata_only`: Asserts uninspected metadata-only request to unlisted host produces `ESCALATE` per D2 inspection matrix row 4.
+- `test_api_uninspectable_event`: Asserts unsupported content-type produces `WARN` and non-zero risk score with limitation.
+- `test_api_unsupported_inspection_statuses`: Parametrized across `body_too_large`, `extraction_failed`, and `analysis_unavailable` across multiple destinations verifying D2 matrix outcomes.
+- `test_api_malformed_requests`: Asserts malformed JSON, missing required fields, and oversized payloads return RFC-compliant 400/413/422 errors with sanitized bodies.
+- `test_api_missing_and_invalid_auth`: Asserts missing or invalid `X-ARGUS-API-Key` returns 401 Unauthorized.
+- `test_api_agent_timeout_handling`: Asserts slow agent times out within budget, marked `TIMED_OUT`, and row 5 failure policy (`ESCALATE`) is applied.
+- `test_api_agent_failure_handling`: Asserts agent runtime crash is caught cleanly, marked `FAILED`, and row 5 failure policy is applied.
+- `test_api_missing_provider_optional_agents`: Asserts unconfigured optional agents (`behavior_risk_agent`, `llm_assisted_agent`) return explicit `SKIPPED` with `AGENT_NOT_CONFIGURED`.
+- `test_api_top_level_analysis_failure_fail_closed`: Asserts catastrophic top-level pipeline exception fails closed returning HTTP 200 with `BLOCK`/`ESCALATE` and `analysis_complete=False`.
+- `test_api_transient_content_privacy_and_no_raw_leaks`: Asserts raw synthetic secrets never leak into response JSON, logs, or agent findings.
+- `test_api_response_makes_no_proxy_blocking_claims`: Asserts API decision strictly reflects analytical judgment without making proxy network enforcement claims.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 8 | Notes |
+| Command / Capability | Status in Phase 9 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (140/140) | Tests config, safe logging, destination simulator, schemas, privacy, detectors, ReDoS, policy, Content Agent, Destination Trust Agent, Policy Evaluation Agent, Risk Assessment Agent, Explanation Agent, Decision Precedence Table (Rows 1–7), and Pipeline Orchestrator. |
+| `pytest -v` (Full test suite) | **Executed & Passing** (159/159) | 140 unit tests + 19 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, and live API e2e pipeline. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
+| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all 52 files. |
 | `pyrefly check` (Type checker) | **Executed & Passing** (0 errors) | Meta's Pyrefly static type checker validation. |
-| Multi-agent orchestration | **Executed & Passing** (32 tests) | 5-stage pipeline, fixed 7-agent registry, thread isolation, timeout enforcement, output bounding, and Decision Precedence Table. |
+| Multi-agent orchestration API | **Executed & Passing** (19 e2e tests) | Live integration of real detectors, agents, orchestrator, and decision engine into `/api/v1/analyze`. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
 | `mitmproxy` proxy commands | **Untested (Deferred)** | Proxy adapter implementation begins in Phase 10. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
+
 
 
 

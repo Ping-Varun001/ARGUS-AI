@@ -1,11 +1,5 @@
-"""FastAPI Analysis API service for ARGUS AI.
-
-Exposes authenticated analysis endpoints, health/readiness probes,
-and enforces type validation and request limits.
-Phase 3 baseline returns a clearly labeled PLACEHOLDER response (never fake analysis).
-"""
-
 import logging
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
@@ -17,28 +11,44 @@ from argus_ai.config import Settings, get_settings
 from argus_ai.core.decisions import PolicyDecision, RiskLevel
 from argus_ai.core.policy_types import AnalysisRequest, AnalysisResponse
 from argus_ai.logging_config import set_request_id_context
+from argus_ai.orchestrator.orchestrator import AnalysisOrchestrator
+from argus_ai.policy.loader import get_active_policy
+from argus_ai.policy.schema import PolicyConfig
 
 logger = logging.getLogger("argus_ai.api")
 API_KEY_HEADER = "X-ARGUS-API-Key"
 
 
-def create_analysis_app(settings: Settings | None = None) -> FastAPI:
+def create_analysis_app(
+    settings: Settings | None = None,
+    orchestrator: AnalysisOrchestrator | None = None,
+    policy: PolicyConfig | None = None,
+) -> FastAPI:
     """Create and configure the Analysis API application."""
     cfg = settings or get_settings()
+    pol = policy or get_active_policy()
+    orch = orchestrator or AnalysisOrchestrator(policy=pol, settings=cfg)
+
+    @asynccontextmanager
+    async def lifespan(app_instance: FastAPI):
+        yield
+        orch.shutdown()
 
     app = FastAPI(
         title="ARGUS AI — Analysis Service",
         description="Core analysis service and multi-agent orchestration API.",
-        version="0.1.0",
+        version="0.2.0",
+        lifespan=lifespan,
     )
     app.state.settings = cfg
+    app.state.orchestrator = orch
+    app.state.policy = pol
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         """Sanitized validation error handler that prevents raw payload exposure."""
-        # Clean errors so raw input is not reflected in error messages
         sanitized_errors = []
         for err in exc.errors():
             sanitized_errors.append(
@@ -82,8 +92,8 @@ def create_analysis_app(settings: Settings | None = None) -> FastAPI:
     ) -> AnalysisResponse:
         """Authenticated analysis endpoint.
 
-        Validates normalized event, checks size limits, and returns a clearly marked
-        placeholder response in Phase 3.
+        Validates normalized event, checks size limits, executes multi-agent orchestration
+        pipeline and deterministic decision engine, and returns evidence-grounded response.
         """
         # Step 1: Shared-Secret Authentication
         expected_key = cfg.api_key.get_secret_value()
@@ -112,37 +122,45 @@ def create_analysis_app(settings: Settings | None = None) -> FastAPI:
                 detail=f"inspectable_content exceeds maximum limit ({max_bytes} bytes).",
             )
 
-        # Step 3: Phase 3 Clearly Labeled Placeholder Response
-        # (Multi-agent orchestration and deterministic decision engine are deferred to Phase 8)
+        # Step 3: Multi-Agent Orchestration & Decision Engine Execution
         logger.info(
-            "Phase 3 placeholder analysis called for event=%s dest=%s:%s",
+            "Executing multi-agent analysis for event=%s dest=%s:%s status=%s",
             event.event_id,
             event.destination_host,
             event.destination_port,
+            event.inspection_status.value,
         )
 
-        return AnalysisResponse(
-            event_id=event.event_id,
-            correlation_id=event.correlation_id,
-            schema_version="1.0",
-            policy_decision=PolicyDecision.ALLOW,
-            risk_score=None,
-            risk_level=RiskLevel.LOW,
-            matched_rule_ids=[],
-            reason_codes=["PHASE_3_PLACEHOLDER_NO_AGENTS"],
-            agent_results=[],
-            inspection_status=event.inspection_status,
-            analysis_complete=False,
-            explanation=(
-                "PLACEHOLDER: Phase 3 analysis endpoint baseline. "
-                "Multi-agent execution and deterministic decision engine are deferred to Phase 8."
-            ),
-            policy_version="1.0",
-            detector_version="1.0",
-            scoring_version="1.0",
-            analysis_latency_ms=0.0,
-            is_placeholder=True,
-        )
+        try:
+            return orch.analyze(event)
+        except Exception as err:
+            logger.exception("Analysis pipeline encountered unexpected fault: %s", err)
+            outage_decision = pol.failure_policy.outage_decision if pol else PolicyDecision.BLOCK
+            return AnalysisResponse(
+                event_id=event.event_id,
+                correlation_id=event.correlation_id,
+                schema_version="1.0.0",
+                policy_decision=outage_decision,
+                risk_score=None,
+                risk_level=RiskLevel.HIGH,
+                matched_rule_ids=[],
+                reason_codes=[
+                    "API_ORCHESTRATOR_INTERNAL_ERROR",
+                    "DECISION_ROW_1_INTERNAL_ERROR",
+                ],
+                agent_results=[],
+                inspection_status=event.inspection_status,
+                analysis_complete=False,
+                explanation=(
+                    "Analysis pipeline encountered an internal processing error; "
+                    "fail-closed decision applied."
+                ),
+                policy_version=pol.schema_version if pol else "1.0.0",
+                detector_version="1.0.0",
+                scoring_version="1.0.0",
+                analysis_latency_ms=0.0,
+                is_placeholder=False,
+            )
 
     return app
 

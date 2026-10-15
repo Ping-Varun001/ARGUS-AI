@@ -79,9 +79,19 @@
 
 ## Phase 8 Limitations
 - **Decision Labels Only**: The Deterministic Decision Engine produces authoritative decision labels (`ALLOW`, `WARN`, `BLOCK`, `ESCALATE`). Concrete network behavior (Owner Decision D5: returning custom warning headers `X-ARGUS-Warning` or holding requests in quarantine) is deferred to Phase 11.
-- **FastAPI Endpoint Integration Deferred**: Connecting the `AnalysisOrchestrator` to the `/api/v1/analyze` route is deferred to Phase 9.
+- **FastAPI Endpoint Integration Deferred**: Connecting the `AnalysisOrchestrator` to the `/api/v1/analyze` route is implemented in Phase 9.
 - **Unconfigured Optional Agents**: The `behavior_risk_agent` (Phase 15) and `llm_assisted_agent` (Phase 16) are registered as `not_configured` and return `AgentStatus.SKIPPED` with reason code `AGENT_NOT_CONFIGURED`.
 - **Bounded Worker Concurrency**: Stage 1 concurrent execution utilizes thread pool isolation (`ThreadPoolExecutor`). Timeouts cleanly unblock the orchestrator without infinite waiting or process hangs.
+
+---
+
+## Phase 9 Limitations
+- **Analysis Decision is Not Network Enforcement**: The `/api/v1/analyze` endpoint produces schema-validated `AnalysisResponse` containing policy decisions (`ALLOW`, `WARN`, `BLOCK`, `ESCALATE`), risk scores, and agent findings. The API decision is **not** evidence of network-level proxy enforcement; no proxy blocking, dropping, or HTTP connection termination is performed by this endpoint. Proven network blocking is implemented in Phase 10 (`mitmproxy` request hook) and Phase 11 (destination absence verification).
+- **No External LLMs**: All detectors, agents, scoring algorithms, and explanation templates operate locally, offline, and deterministically without external LLM API calls.
+- **Unconfigured Optional Agents**: `behavior_risk_agent` (Phase 15) and `llm_assisted_agent` (Phase 16) remain registered as `not_configured` and return explicit `SKIPPED` statuses.
+- **Persistent Database Deferred**: Persistent audit event storage in PostgreSQL and correlation querying are deferred to Phase 14.
+- **Document Text Extraction Deferred**: Deep parsing of PDF and DOCX attachments is deferred to Phase 13.
+
 
 
 
