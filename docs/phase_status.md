@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 11 — Proxy Enforcement and Failure Policy
+- **Current Phase**: Phase 12 — Inspection Status, Limits, and Robust Request Handling
 - **Current Status**: Complete (Awaiting Owner Review)
-- **Repository Branch**: `phase-11-proxy-enforcement`
-- **Baseline LOC**: ~8845 LOC
+- **Repository Branch**: `phase-12-inspection-status`
+- **Baseline LOC**: ~9700 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -36,7 +36,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **9** | Analysis API End-to-End Tests | Tier 1 | Phase 8 | 2026-11-02 | **Complete** | Live detectors, agents, orchestrator, and decision engine wired to `/api/v1/analyze`; Phase 3 placeholder removed; 15 synthetic scenario categories verified; zero raw content leaks (159/159 tests pass). |
 | **10** | **Minimal mitmproxy Adapter** | Tier 1 | Phases 2, 9 | 2026-11-04 | **Complete** | Thin mitmproxy adapter with async hooks; safe forwarding verified via independent destination receipts; correlation logs verified; bypass detection tested; clean start/stop (173/173 tests pass). |
 | **11** | **Proxy Enforcement & Failure Policy** | Tier 1 | Phase 10 | 2026-11-06 | **Complete** | Proven block/escalate via destination non-receipt + positive control; WARN forwarded_with_warning; fail-closed/open explicit; interim JSONL enforcement log operational (205/205 tests pass). |
-| **12** | Inspection Status & Request Handling | Tier 1 | Phase 11 | 2026-11-08 | Pending | Explicit inspection_status enums; body size caps, decompression limits; CONNECT metadata-only verified. |
+| **12** | **Inspection Status & Request Handling** | Tier 1 | Phase 11 | 2026-11-08 | **Complete** | All 8 tripartite inspection statuses classified; streaming decompression with hard byte and bomb expansion caps; CONNECT metadata-only verified; D2 matrix verified; docs/supported_traffic.md written (242/242 tests pass). |
 | **13** | PDF and DOCX Inspection | Tier 2 | Phase 12 | 2026-11-10 | Pending | Supported PDF/DOCX text extracted; zip/PDF bomb protection; isolated subprocess parsing. |
 | **14** | Audit Database & Event Query API | Tier 1 | Phase 12 | 2026-11-12 | Pending | PostgreSQL schema; sanitized audit persistence; correlation query API; no raw content stored. |
 | **15** | Behavior / Insider-Risk Agent | Tier 2 | Phase 14 | 2026-11-14 | Pending | Historical context / session analysis; risk aggregation updates; deterministic baseline fallback. |
@@ -80,7 +80,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | `docs/threat_model.md` | Phase 4 | Created (Phase 4) |
 | `docs/policies.md` | Phase 4 (extended Phase 18) | Created (Phase 4) |
 | `docs/risk_rubric.md` | Phase 7 | Created (Phase 7) |
-| `docs/supported_traffic.md` | Phase 12 (extended Phases 13, 19) | Pending Phase 12 |
+| `docs/supported_traffic.md` | Phase 12 (extended Phases 13, 19) | Created (Phase 12) |
 | `docs/limitations.md` | Continuous (all phases append) | Created (Phase 1) |
 | `docs/evaluation.md` | Phase 20 | Pending Phase 20 |
 | `docs/demo_script.md` | Phase 20 | Pending Phase 20 |

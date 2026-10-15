@@ -110,6 +110,16 @@
 - **Fail-Closed Trade-off**: When the Analysis API is unavailable, the proxy cannot inspect or evaluate traffic. In `fail_closed` mode, the proxy refuses **ALL in-scope traffic** (HTTP 503 Service Unavailable), not just prohibited content.
 - **No Document Text Extraction**: Parsing of PDF, DOCX, or archive attachments is deferred to Phase 13.
 
+---
+
+## Phase 12 Limitations
+- **Document Text Extraction Deferred**: Deep binary extraction of documents (`.pdf`, `.docx`, `.xlsx`) is deferred to Phase 13 (`PyMuPDF`, `python-docx`). In Phase 12, document and binary MIME types are classified explicitly as `InspectionStatus.UNSUPPORTED_CONTENT_TYPE`.
+- **Persistent Database Deferred**: Relational storage of audit logs in PostgreSQL is deferred to Phase 14. Phase 12 records enforcement logs in the local JSONL audit trail.
+- **TLS Certificate Pinning**: Client applications enforcing strict certificate pinning fail cleanly at the TLS handshake layer; ARGUS AI makes no covert bypass claims.
+- **HTTP/3 (QUIC) Unsupported**: QUIC operates over UDP and is classified honestly as `InspectionStatus.UNSUPPORTED_PROTOCOL`.
+- **HTTPS CONNECT Handshake Invariant**: Ordinary HTTPS CONNECT tunnels expose connection metadata only. CONNECT requests are strictly classified as `InspectionStatus.METADATA_ONLY` and are never described as "inspected" or "safe".
+
+
 
 
 

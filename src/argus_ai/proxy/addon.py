@@ -479,6 +479,10 @@ class ArgusProxyAdapter:
             self._enforcement_records.append(entry)
             self.enforcement_logger.log(entry)
 
+    async def http_connect(self, flow: http.HTTPFlow) -> None:
+        """mitmproxy http_connect hook: handles HTTP CONNECT tunnel handshakes."""
+        await self.request(flow)
+
     async def response(self, flow: http.HTTPFlow) -> None:
         """mitmproxy response hook: processes responses from upstream servers."""
         if not flow.metadata.get("argus_in_scope", False):

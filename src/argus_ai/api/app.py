@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from argus_ai.config import Settings, get_settings
-from argus_ai.core.decisions import PolicyDecision, RiskLevel
+from argus_ai.core.decisions import InspectionStatus, PolicyDecision, RiskLevel
 from argus_ai.core.policy_types import AnalysisRequest, AnalysisResponse
 from argus_ai.logging_config import set_request_id_context
 from argus_ai.orchestrator.orchestrator import AnalysisOrchestrator
@@ -108,7 +108,10 @@ def create_analysis_app(
 
         # Step 2: Request Size Limits Check
         max_bytes = cfg.max_request_body_bytes
-        if event.content_length > max_bytes:
+        if (
+            event.content_length > max_bytes
+            and event.inspection_status != InspectionStatus.BODY_TOO_LARGE
+        ):
             raise HTTPException(
                 status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
                 detail=(

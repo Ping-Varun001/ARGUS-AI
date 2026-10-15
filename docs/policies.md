@@ -168,3 +168,36 @@ Every in-scope request writes an immutable sanitized record to `data/enforcement
 - Separates `policy_decision` and `enforcement_status`.
 - Guarantees zero raw payload content, secrets, or auth tokens are stored.
 
+---
+
+## 8. Inspection Status, Limits, and Supported Traffic Classification (Phase 12, Owner Decision D2)
+
+Phase 12 implements and formally verifies the classification logic for all eight immutable `InspectionStatus` values and strict body limits:
+
+### 1. The 8 Tripartite Inspection Statuses
+- **`inspected`**: Standard HTTP/HTTPS request, body decoded cleanly within limits.
+- **`metadata_only`**: Empty request bodies (`content_length == 0`) or HTTPS CONNECT tunnel handshakes. Never classified as "inspected" or "clean".
+- **`unsupported_content_type`**: Binary or unparsed formats (`image/*`, `application/octet-stream`, `audio/*`, `video/*`) and unsupported encodings (`br`, `zstd`).
+- **`unsupported_protocol`**: Unbuffered streaming (`text/event-stream`), WebSocket upgrades, or HTTP/3 (QUIC).
+- **`body_too_large`**: Raw body > `max_request_body_bytes`, decompressed stream > `max_decompressed_bytes`, or decompression expansion ratio > `max_decompression_ratio`.
+- **`extraction_failed`**: Decompression error (corrupted gzip/zlib stream), malformed UTF-8 in declared text, or Content-Length truncation.
+- **`not_attempted`**: Static safe assets (`.css`, `.ico`, `.woff`) or explicit bypass header (`X-ARGUS-Bypass-Inspection`).
+- **`analysis_unavailable`**: Analysis API outage, timeout, or unreachable service.
+
+### 2. Hard Limits and Safe Decompression Guardrails
+- **`max_request_body_bytes`**: 1 MB (1,048,576 bytes).
+- **`max_decompressed_bytes`**: 1 MB (1,048,576 bytes) enforced via chunked streaming decompression (`zlib.decompressobj`).
+- **`max_decompression_ratio`**: 20.0 (detects and aborts compression bombs before memory exhaustion).
+- **`analysis_timeout_seconds`**: 5.0 seconds.
+
+### 3. Decision Handling via Owner Decision D2 (Balanced Security Matrix)
+When traffic is uninspected or partially inspected, policy decisions follow the 32-cell D2 matrix:
+- **`APPROVED` + `body_too_large`**: `WARN` (`forwarded_with_warning`).
+- **`UNKNOWN` + `body_too_large`**: `BLOCK` (`blocked` with HTTP 403).
+- **`APPROVED` + `extraction_failed`**: `WARN` (`forwarded_with_warning`).
+- **`UNKNOWN` + `extraction_failed`**: `BLOCK` (`blocked` with HTTP 403).
+- **`APPROVED` + `metadata_only`**: `ALLOW` (`forwarded` with limitation logged).
+- **`UNKNOWN` + `metadata_only`**: `ESCALATE` (`escalated` before upstream).
+- Full specification in `docs/supported_traffic.md`.
+
+

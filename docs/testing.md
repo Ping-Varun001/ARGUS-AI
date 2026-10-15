@@ -264,21 +264,63 @@ ruff format .
 - `test_invalid_api_response_never_becomes_allow`: Verifies invalid API response produces 503 and receipt confirmed absent via positive control.
 - `test_session_id_normalization_in_enforcement_flow`: Verifies `X-ARGUS-Session-ID` propagates to destination simulator receipt.
 
+### Q. Inspection Status Classification Unit Tests (`tests/unit/test_inspection_status_classification.py`)
+- `test_status_inspected_plain_text`: Plain text payload decoded and classified as `inspected`.
+- `test_status_inspected_json_payload`: JSON text payload decoded and classified as `inspected`.
+- `test_status_inspected_gzip_compressed_text`: Gzip payload safely decompressed and classified as `inspected`.
+- `test_status_inspected_deflate_compressed_text`: Deflate/zlib payload safely decompressed and classified as `inspected`.
+- `test_status_metadata_only_https_connect_handshake`: CONNECT tunnel handshake classified as `metadata_only` (never inspected).
+- `test_status_metadata_only_empty_body`: Zero-length request body classified as `metadata_only`.
+- `test_status_unsupported_content_type_binary_image`: PNG image classified as `unsupported_content_type`.
+- `test_status_unsupported_content_type_octet_stream`: Raw binary octet-stream classified as `unsupported_content_type`.
+- `test_status_unsupported_compression_encoding`: Brotli (`br`) encoding classified as `unsupported_content_type`.
+- `test_status_unsupported_protocol_quic_scheme`: QUIC scheme classified as `unsupported_protocol`.
+- `test_status_unsupported_protocol_http3_metadata`: HTTP/3 metadata classified as `unsupported_protocol`.
+- `test_status_unsupported_protocol_websocket_upgrade`: WebSocket upgrade classified as `unsupported_protocol`.
+- `test_status_unsupported_protocol_unbuffered_streaming`: Streaming SSE classified as `unsupported_protocol`.
+- `test_status_body_too_large_raw_payload`: Raw body > `max_request_body_bytes` classified as `body_too_large`.
+- `test_status_body_too_large_decompressed_stream_cap`: Decompressed stream > `max_decompressed_bytes` classified as `body_too_large`.
+- `test_status_body_too_large_compression_bomb_ratio`: Decompression bomb expansion ratio > 20.0 classified as `body_too_large`.
+- `test_status_extraction_failed_corrupted_gzip`: Corrupted gzip stream classified as `extraction_failed`.
+- `test_status_extraction_failed_malformed_utf8`: Malformed UTF-8 in text classified as `extraction_failed`.
+- `test_status_extraction_failed_content_length_mismatch_truncation`: Truncated framing classified as `extraction_failed`.
+- `test_status_not_attempted_static_asset`: Static asset (.css) classified as `not_attempted`.
+- `test_status_not_attempted_bypass_header`: Explicit bypass header classified as `not_attempted`.
+- `test_status_not_attempted_metadata_flag`: Internal bypass metadata classified as `not_attempted`.
+- `test_decompress_payload_identity_or_empty`: Empty/identity payload decompression helper validation.
+
+### R. Inspection Status & Limits Live Integration Tests (`tests/integration/test_inspection_status_e2e.py`)
+- `test_e2e_status_inspected_plain_text`: Live proxy forwarding of plain text; destination receipt confirmed; log records `inspected`.
+- `test_e2e_status_inspected_gzip_compressed`: Live proxy forwarding of gzip text; decompression executed; receipt confirmed; log records `inspected`.
+- `test_e2e_status_metadata_only_empty_body`: Live GET with empty body; receipt confirmed; log records `metadata_only`.
+- `test_e2e_status_metadata_only_https_connect_handshake`: Live CONNECT tunnel through proxy; allowed per D2; log records `metadata_only`.
+- `test_e2e_status_unsupported_content_type`: Binary image upload; allowed per D2 for approved host; receipt confirmed; log records `unsupported_content_type`.
+- `test_e2e_status_unsupported_protocol_streaming_header`: SSE streaming upload; allowed per D2 for approved host; receipt confirmed; log records `unsupported_protocol`.
+- `test_e2e_status_body_too_large_oversized_raw_approved_host`: Raw body > 100 KB to approved host; WARN per D2; forwarded with `X-ARGUS-Warning`; log records `body_too_large`.
+- `test_e2e_status_body_too_large_decompression_bomb_ratio`: Gzip bomb to approved host; WARN per D2; forwarded with warning; log records `body_too_large`.
+- `test_e2e_status_body_too_large_to_unknown_host_blocked`: Oversized body to unknown host; BLOCK per D2; refused 403; receipt confirmed absent via positive control; log records `body_too_large`.
+- `test_e2e_status_extraction_failed_corrupted_gzip_approved`: Corrupted gzip to approved host; WARN per D2; forwarded with warning; log records `extraction_failed`.
+- `test_e2e_status_extraction_failed_unknown_host_blocked`: Corrupted gzip to unknown host; BLOCK per D2; refused 403; receipt confirmed absent via positive control; log records `extraction_failed`.
+- `test_e2e_status_not_attempted_static_asset`: Static asset (.css) to destination; ALLOW per D2; receipt confirmed; log records `not_attempted`.
+- `test_e2e_status_analysis_unavailable_fail_closed`: Analysis outage under fail-closed; refused 503; receipt confirmed absent via positive control; log records `analysis_unavailable`.
+- `test_e2e_log_sanitization_and_privacy_invariants`: Verifies audit log captures all statuses and strictly zero raw body content or secrets.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 11 | Notes |
+| Command / Capability | Status in Phase 12 | Notes |
 |---|---|---|
-| `pytest -v` (Full test suite) | **Executed & Passing** (205/205) | 171 unit tests + 34 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, live API e2e pipeline, and mitmproxy adapter enforcement with positive control absence proofs. |
+| `pytest -v` (Full test suite) | **Executed & Passing** (242/242) | 194 unit tests + 48 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, live API e2e pipeline, mitmproxy adapter enforcement, safe decompression, and all 8 tripartite inspection statuses with positive control absence proofs. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
-| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all 64 files. |
+| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all 66 files. |
 | `pyrefly check` (Type checker) | **Executed & Passing** (0 errors) | Meta's Pyrefly static type checker validation. |
-| Proxy enforcement commands | **Executed & Passing** (32 tests) | Real proxy enforcement (ALLOW/BLOCK/WARN/ESCALATE), fail-closed/open outage handling, body capping, positive control absence checks, and JSONL enforcement logging. |
+| Proxy enforcement commands | **Executed & Passing** (46 tests) | Real proxy enforcement (ALLOW/BLOCK/WARN/ESCALATE), fail-closed/open outage handling, body capping, bomb defense, positive control absence checks, and JSONL enforcement logging. |
 | `python scripts/run_proxy.py` | **Available** | Runs standalone mitmproxy gateway on `127.0.0.1:8080` with analysis enforcement enabled by default. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
 | `psql` / database migrations | **Untested (Deferred)** | PostgreSQL audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
+
 
 
 
