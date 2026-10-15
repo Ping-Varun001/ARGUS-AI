@@ -193,9 +193,31 @@ Record of actual network action executed by proxy adapter:
 - **Authority Invariant**: Score is advisory only. Score alone **never causes `BLOCK`**; mandatory policy rules remain strictly authoritative even at low risk scores.
 
 ### 5.5 `ExplanationAgent` (Phase 7)
-- **Execution**: Thread-isolated via `BaseAgent` (Stage 4 post-decision).
+- **Execution**: Thread-isolated via `BaseAgent` (Stage 5 post-decision).
 - **Function**: Assembles an auditable, human- and machine-readable explanation grounded strictly in the evaluated decision, matched rule IDs, destination classification, inspection status, and risk contributions.
 - **Grounding Invariant**: Cites only actual observed rule IDs and signal indicators; cannot invent evidence, fabricate unseen findings, or misrepresent uninspected traffic.
 - **Privacy & Redaction**: Plaintext secrets and sensitive content are strictly redacted via safe placeholder replacement.
 - **Deterministic Fallback**: If dynamic explanation formatting encounters an internal error, gracefully reverts to a deterministic static fallback template (`EXP-FALLBACK-001`) to maintain fail-safe auditability without crashing.
+
+---
+
+## 6. Pipeline Orchestrator and Deterministic Decision Engine (Phase 8)
+
+### 6.1 Fixed Agent Registry (`AgentRegistry`)
+- **Fixed Count (7 Agents)**: Every analysis request processes through the fixed 7-agent pipeline.
+- **Explicit Visibility**: Optional agents (`behavior_risk_agent`, `llm_assisted_agent`) are registered as `not_configured` and explicitly return `AgentStatus.SKIPPED` with reason code `AGENT_NOT_CONFIGURED`; they are never silently omitted.
+- **Output Bounding**: Enforces `max_agent_findings` (default 50) truncation per agent to guarantee deterministic memory usage.
+
+### 6.2 Staged Execution Lifecycle (`AnalysisOrchestrator`)
+1. **Stage 1 (Concurrent)**: `content_inspection_agent` and `destination_trust_agent` execute in parallel worker threads without dependencies.
+2. **Stage 2 (Dependent)**: `policy_evaluation_agent` consumes validated findings from Stage 1.
+3. **Stage 3 (Dependent)**: `risk_assessment_agent` computes calibrated 0–100 composite risk score and categorical tier from Stages 1 and 2.
+4. **Stage 4 (Authoritative)**: `DeterministicDecisionEngine` evaluates the Decision Precedence Table and decides final `policy_decision`.
+5. **Stage 5 (Post-Decision)**: `explanation_agent` executes after the decision, grounding its explanation in the final outcome and matched rules.
+
+### 6.3 Deterministic Decision Engine (`DeterministicDecisionEngine`)
+- **Exclusive Authority**: Sole final authority for `ALLOW`, `WARN`, `BLOCK`, `ESCALATE`.
+- **Strict Precedence Rows (1 to 7)**: Evaluates Rows 1 to 7 monotonically (`BLOCK` > `ESCALATE` > `WARN` > `ALLOW`). Later rows may only make the outcome stricter, never more lenient.
+- **Supremacy Invariants**: Mandatory `BLOCK` rules (Row 2) unconditionally override low risk scores, benign findings, and downstream agent failures.
+
 
