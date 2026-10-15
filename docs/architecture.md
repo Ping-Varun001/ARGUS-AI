@@ -220,4 +220,18 @@ Record of actual network action executed by proxy adapter:
 - **Strict Precedence Rows (1 to 7)**: Evaluates Rows 1 to 7 monotonically (`BLOCK` > `ESCALATE` > `WARN` > `ALLOW`). Later rows may only make the outcome stricter, never more lenient.
 - **Supremacy Invariants**: Mandatory `BLOCK` rules (Row 2) unconditionally override low risk scores, benign findings, and downstream agent failures.
 
+---
+
+## 7. Proxy Gateway Adapter (Phase 10)
+
+### 7.1 Thin Proxy Adapter (`ArgusProxyAdapter`)
+- **Integration**: Plugs directly into `mitmproxy` via native async lifecycle hooks (`request`, `response`, `error`, `running`, `done`).
+- **Bound Locally**: Binds exclusively to localhost (`127.0.0.1`), configured strictly for explicit local test clients and controlled destinations.
+- **Scope Restriction**: Enforces `is_in_scope()` filtering to prevent intercepting unrelated machine traffic.
+- **Correlation Preservation**: Preserves client-supplied `X-ARGUS-Request-ID` unchanged (does not add duplicate headers). Generates fallback correlation ID when absent.
+- **Safe Forwarding**: Forwards supported safe requests to destination simulator and verifies transit via proxy seen IDs and independent destination receipts.
+- **Upstream Error Handling**: Traps connection failures and returns HTTP 502 Bad Gateway with correlated error logging.
+- **Bypass Detection Standard**: Forwarding proof requires presence in both independent destination receipts AND proxy gateway correlation logs.
+
+
 

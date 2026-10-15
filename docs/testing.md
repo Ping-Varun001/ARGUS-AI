@@ -206,21 +206,40 @@ ruff format .
 - `test_api_transient_content_privacy_and_no_raw_leaks`: Asserts raw synthetic secrets never leak into response JSON, logs, or agent findings.
 - `test_api_response_makes_no_proxy_blocking_claims`: Asserts API decision strictly reflects analytical judgment without making proxy network enforcement claims.
 
+### K. Proxy Adapter Unit Tests (`tests/unit/test_proxy_adapter.py`)
+- `test_addon_lifecycle_running_and_done`: Verifies running and done lifecycle hooks update `is_running` flag and lifecycle statistics.
+- `test_addon_request_preserves_existing_correlation_id`: Verifies client-supplied `X-ARGUS-Request-ID` is preserved unchanged without modification or duplicate headers.
+- `test_addon_request_generates_correlation_id_when_missing`: Verifies proxy generates fallback correlation ID when client omits it.
+- `test_addon_request_ignores_unrelated_traffic`: Verifies flows outside configured intercept scope are ignored (`argus_in_scope=False`).
+- `test_addon_response_lifecycle_tracking`: Verifies response forwarding metrics are tracked for in-scope flows.
+- `test_addon_error_handling_generates_502_bad_gateway`: Verifies upstream connection errors return structured HTTP 502 Bad Gateway response.
+- `test_addon_custom_intercept_hosts_filtering`: Verifies custom `intercept_hosts` list accurately filters scoped traffic.
+
+### L. Proxy Forwarding Integration Tests (`tests/integration/test_proxy_forwarding.py`)
+- `test_safe_request_forwarded_and_appears_in_destination_receipts`: Verifies end-to-end safe forwarding through proxy to destination simulator and confirms receipt recording.
+- `test_proxy_passes_request_id_unchanged_no_second_copy`: Verifies exact client request ID passes through without duplication.
+- `test_proxy_lifecycle_start_and_stop_cleanly`: Verifies background ProxyServer starts up and shuts down cleanly without hanging threads.
+- `test_bypass_detection_requires_proxy_log_entry`: Proves distinction between proxied traffic and direct bypassed traffic using proxy `seen_request_ids`.
+- `test_unrelated_traffic_not_intercepted`: Proves traffic to unscoped destinations passes through without ARGUS tracking.
+- `test_upstream_error_handling_structured_502`: Proves connection failure to dead destination port returns 502 Bad Gateway.
+- `test_no_sensitive_headers_or_tokens_logged`: Proves Bearer tokens and cookies in transit are sanitized by RedactionFilter.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 9 | Notes |
+| Command / Capability | Status in Phase 10 | Notes |
 |---|---|---|
-| `pytest -v` (Full test suite) | **Executed & Passing** (159/159) | 140 unit tests + 19 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, and live API e2e pipeline. |
+| `pytest -v` (Full test suite) | **Executed & Passing** (173/173) | 147 unit tests + 26 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, live API e2e pipeline, and mitmproxy adapter forwarding. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
-| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all 52 files. |
+| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all 58 files. |
 | `pyrefly check` (Type checker) | **Executed & Passing** (0 errors) | Meta's Pyrefly static type checker validation. |
-| Multi-agent orchestration API | **Executed & Passing** (19 e2e tests) | Live integration of real detectors, agents, orchestrator, and decision engine into `/api/v1/analyze`. |
+| `mitmproxy` proxy commands | **Executed & Passing** (14 tests) | Real proxy startup/shutdown, async hooks, safe forwarding, correlation logging, bypass detection, and 502 error handling. |
+| `python scripts/run_proxy.py` | **Available** | Runs standalone mitmproxy gateway on `127.0.0.1:8080`. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
-| `mitmproxy` proxy commands | **Untested (Deferred)** | Proxy adapter implementation begins in Phase 10. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
+
 
 
 

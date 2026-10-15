@@ -92,6 +92,16 @@
 - **Persistent Database Deferred**: Persistent audit event storage in PostgreSQL and correlation querying are deferred to Phase 14.
 - **Document Text Extraction Deferred**: Deep parsing of PDF and DOCX attachments is deferred to Phase 13.
 
+---
+
+## Phase 10 Limitations
+- **Safe Forwarding Only (No Analysis Call Yet)**: Phase 10 integrates proxy plumbing and proves safe forwarding through a thin mitmproxy adapter. Calling the Analysis API, evaluating policies, and enforcing decisions (`BLOCK`/`WARN`/`ESCALATE`) are deferred to Phase 11 per blueprint.
+- **No Network Blocking Claims**: Phase 10 makes zero proxy-blocking claims. All safe, supported in-scope HTTP requests are forwarded upstream.
+- **No Public Services or Global Routing**: The gateway binds strictly to `127.0.0.1` and is configured exclusively for the explicit local test client and controlled destination simulator. It does not route all machine traffic or connect to public services.
+- **No HTTPS Body-Inspection Claims**: Phase 10 operates over HTTP; deep HTTPS inspection is not performed, certificate pinning cannot be bypassed, and HTTP/3 (QUIC) is unsupported.
+- **In-Memory Receipts Only**: Receipt records are stored in-memory in the destination simulator; persistent PostgreSQL event storage is deferred to Phase 14.
+
+
 
 
 

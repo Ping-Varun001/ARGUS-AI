@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 9 — Analysis API End-to-End Tests
+- **Current Phase**: Phase 10 — Minimal mitmproxy Adapter
 - **Current Status**: Complete (Awaiting Owner Review)
-- **Repository Branch**: `phase-09-analysis-api-e2e`
-- **Baseline LOC**: ~5860 LOC
+- **Repository Branch**: `phase-10-mitmproxy-adapter`
+- **Baseline LOC**: ~8316 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -34,7 +34,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **7** | Risk Assessment & Explanation Agents | Tier 1 | Phase 6 | 2026-10-29 | Complete | Rubric defined in docs/risk_rubric.md (D4 resolved); reproducible 0–100 scores; grounded explanations citing actual rules; secrets redacted; mandatory policy authoritative even at low score (108/108 tests pass). |
 | **8** | Orchestrator & Deterministic Decision Engine | Tier 1 | Phase 7 | 2026-10-31 | Complete | 5-stage pipeline; fixed 7-agent registry; worker thread timeout enforcement; Decision Precedence Table (Rows 1–7) table-driven tested; mandatory policy cannot be overridden (140/140 tests pass). |
 | **9** | Analysis API End-to-End Tests | Tier 1 | Phase 8 | 2026-11-02 | **Complete** | Live detectors, agents, orchestrator, and decision engine wired to `/api/v1/analyze`; Phase 3 placeholder removed; 15 synthetic scenario categories verified; zero raw content leaks (159/159 tests pass). |
-| **10** | Minimal mitmproxy Adapter | Tier 1 | Phases 2, 9 | 2026-11-04 | Pending | Async request hook routes traffic to Analysis API; basic allow/block network actions demonstrated. |
+| **10** | **Minimal mitmproxy Adapter** | Tier 1 | Phases 2, 9 | 2026-11-04 | **Complete** | Thin mitmproxy adapter with async hooks; safe forwarding verified via independent destination receipts; correlation logs verified; bypass detection tested; clean start/stop (173/173 tests pass). |
 | **11** | Proxy Enforcement & Failure Policy | Tier 1 | Phase 10 | 2026-11-06 | Pending | Proven block via destination non-receipt + positive control; WARN/ESCALATE handling; fail-closed tests. |
 | **12** | Inspection Status & Request Handling | Tier 1 | Phase 11 | 2026-11-08 | Pending | Explicit inspection_status enums; body size caps, decompression limits; CONNECT metadata-only verified. |
 | **13** | PDF and DOCX Inspection | Tier 2 | Phase 12 | 2026-11-10 | Pending | Supported PDF/DOCX text extracted; zip/PDF bomb protection; isolated subprocess parsing. |
