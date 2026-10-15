@@ -106,6 +106,14 @@ class Settings(BaseSettings):
         default=1_048_576,  # 1 MB
         description="Maximum request body size (in bytes) buffered for inspection.",
     )
+    max_decompressed_bytes: int = Field(
+        default=1_048_576,  # 1 MB
+        description="Maximum decompressed request body size (in bytes) to prevent zip-bomb bypass.",
+    )
+    max_decompression_ratio: float = Field(
+        default=20.0,
+        description="Maximum allowed decompression expansion ratio to detect compression bombs.",
+    )
     analysis_timeout_seconds: float = Field(
         default=5.0,
         description="Maximum time (in seconds) permitted for analysis API processing.",
@@ -127,12 +135,12 @@ class Settings(BaseSettings):
             raise ValueError(f"Port must be between 1 and 65535, got {v}")
         return v
 
-    @field_validator("max_request_body_bytes")
+    @field_validator("max_request_body_bytes", "max_decompressed_bytes")
     @classmethod
     def validate_body_bytes(cls, v: int) -> int:
         """Validate body byte threshold."""
         if v <= 0:
-            raise ValueError(f"max_request_body_bytes must be positive, got {v}")
+            raise ValueError(f"Body byte limit must be positive, got {v}")
         return v
 
     @field_validator("analysis_timeout_seconds", "per_agent_timeout_seconds")

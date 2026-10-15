@@ -49,7 +49,7 @@ def create_app(
             "timestamp": datetime.now(UTC).isoformat(),
         }
 
-    @app.post("/destination/synthetic", tags=["Destination"])
+    @app.api_route("/destination/synthetic", methods=["GET", "POST"], tags=["Destination"])
     async def accept_synthetic_request(
         request: Request,
         x_argus_request_id: str | None = Header(default=None, alias=REQUEST_ID_HEADER),
@@ -87,6 +87,25 @@ def create_app(
             "payload_size_bytes": record.payload_size_bytes,
             "timestamp": record.timestamp,
         }
+
+    @app.api_route("/static/{file_path:path}", methods=["GET"], tags=["Static"])
+    async def get_static_asset(
+        file_path: str,
+        request: Request,
+        x_argus_request_id: str | None = Header(default=None, alias=REQUEST_ID_HEADER),
+    ) -> dict[str, Any]:
+        """Serve a synthetic static asset for not_attempted testing."""
+        if x_argus_request_id and x_argus_request_id.strip():
+            store.record(
+                request_id=x_argus_request_id.strip(),
+                method="GET",
+                path=f"/static/{file_path}",
+                query_params=dict(request.query_params.items()),
+                headers=dict(request.headers.items()),
+                body_bytes=b"/* static asset */",
+                client_ip=request.client.host if request.client else "127.0.0.1",
+            )
+        return {"status": "static_asset_served", "file": file_path}
 
     @app.get("/destination/receipts/{request_id}", tags=["Receipts"])
     async def get_receipt(request_id: str) -> ReceiptRecord:

@@ -1,13 +1,26 @@
-"""Request normalization and data hygiene for the ARGUS AI Proxy Gateway.
+"""Request normalization, data hygiene, and inspection status classification (Phase 12).
 
-Extracts allowlisted metadata, applies hard body-size caps, normalizes pseudonymous
-session IDs, and classifies factual payload visibility into InspectionStatus.
-Guarantees that sensitive headers (Authorization, Cookie, API keys) are strictly
-redacted and never leaked into metadata.
+Classifies method, scheme, protocol, destination, content type, and body availability
+into the immutable tripartite InspectionStatus enums fixed in Phase 3:
+- inspected: Text payload within size caps decoded cleanly for inspection.
+- metadata_only: HTTPS CONNECT tunnel handshake or empty body (headers only).
+- unsupported_content_type: Binary, image, audio, video, or unsupported compression algorithm.
+- unsupported_protocol: HTTP/3 (QUIC), WebSocket (ws/wss), FTP, or unbuffered streaming.
+- body_too_large: Raw payload or decompressed stream exceeds hard size/ratio caps (bomb protection).
+- extraction_failed: Corrupted gzip/zlib stream, malformed UTF-8, or truncated framing.
+- not_attempted: Explicitly exempt from inspection by policy (e.g. static safe assets).
+- analysis_unavailable: Analysis API outage, timeout, or unreachable service.
+
+Guarantees:
+1. Decompression limits prevent zip-bomb / gzip-bomb bypass of body size limits.
+2. Uninspectable content is never labeled as "inspected" or "safe".
+3. HTTPS CONNECT exposes tunnel metadata only, never inspected body.
+4. Sensitive headers (Authorization, Cookie, API keys) are strictly redacted from metadata.
 """
 
 import logging
 import uuid
+import zlib
 from typing import Any
 
 from mitmproxy import http
@@ -38,6 +51,22 @@ TEXT_CONTENT_TYPE_SUBSTRINGS = (
     "application/javascript",
 )
 
+# Supported compression encodings
+SUPPORTED_COMPRESSION_ENCODINGS = ("gzip", "x-gzip", "deflate", "zlib")
+
+# Supported transport schemes
+SUPPORTED_SCHEMES = ("http", "https")
+
+# Static asset extensions commonly exempt from body inspection
+STATIC_ASSET_EXTENSIONS = (
+    ".ico",
+    ".css",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".eot",
+)
+
 
 def _get_header(headers: Any, target_name: str) -> str | None:
     """Retrieve header value case-insensitively across dict and mitmproxy Headers."""
@@ -56,15 +85,103 @@ def _get_header(headers: Any, target_name: str) -> str | None:
     return None
 
 
+def decompress_payload(
+    raw_content: bytes,
+    encoding: str,
+    settings: Settings,
+) -> tuple[bytes | None, InspectionStatus]:
+    """Safely decompress payload with hard size limits and compression-bomb defense.
+
+    Returns:
+        tuple of (decompressed_bytes, inspection_status)
+    """
+    enc = encoding.lower().strip()
+    if enc in ("", "identity"):
+        return raw_content, InspectionStatus.INSPECTED
+
+    if enc not in SUPPORTED_COMPRESSION_ENCODINGS:
+        logger.debug("Unsupported compression encoding: %s", enc)
+        return None, InspectionStatus.UNSUPPORTED_CONTENT_TYPE
+
+    max_decomp = settings.max_decompressed_bytes
+    max_ratio = settings.max_decompression_ratio
+    raw_size = len(raw_content)
+
+    if raw_size == 0:
+        return b"", InspectionStatus.METADATA_ONLY
+
+    try:
+        if enc in ("gzip", "x-gzip"):
+            # zlib.MAX_WBITS | 16 instructs zlib to parse gzip header and CRC
+            decompressor = zlib.decompressobj(zlib.MAX_WBITS | 16)
+        else:
+            decompressor = zlib.decompressobj()
+
+        decompressed_chunks: list[bytes] = []
+        total_decompressed = 0
+        chunk_size = 16384
+
+        for i in range(0, raw_size, chunk_size):
+            chunk = raw_content[i : i + chunk_size]
+            # Bounded decompression: stop immediately if cap exceeded
+            decomp_chunk = decompressor.decompress(chunk, max_decomp - total_decompressed + 1)
+            if decomp_chunk:
+                decompressed_chunks.append(decomp_chunk)
+                total_decompressed += len(decomp_chunk)
+                if total_decompressed > max_decomp:
+                    logger.warning(
+                        "Decompressed size (%d bytes) exceeds cap (%d bytes); "
+                        "marked body_too_large.",
+                        total_decompressed,
+                        max_decomp,
+                    )
+                    return None, InspectionStatus.BODY_TOO_LARGE
+
+        # Flush any remaining bytes from stream
+        flush_chunk = decompressor.flush()
+        if flush_chunk:
+            decompressed_chunks.append(flush_chunk)
+            total_decompressed += len(flush_chunk)
+            if total_decompressed > max_decomp:
+                logger.warning(
+                    "Decompressed size on flush (%d bytes) exceeds cap (%d bytes); "
+                    "marked body_too_large.",
+                    total_decompressed,
+                    max_decomp,
+                )
+                return None, InspectionStatus.BODY_TOO_LARGE
+
+        # Compression bomb detection: check expansion ratio for non-trivial payloads (> 10 KB)
+        if raw_size > 0 and total_decompressed > 10240:
+            ratio = total_decompressed / raw_size
+            if ratio > max_ratio:
+                logger.warning(
+                    "Compression bomb detected: expansion ratio %.1f > %.1f; "
+                    "marked body_too_large.",
+                    ratio,
+                    max_ratio,
+                )
+                return None, InspectionStatus.BODY_TOO_LARGE
+
+        return b"".join(decompressed_chunks), InspectionStatus.INSPECTED
+
+    except (zlib.error, Exception) as exc:
+        logger.debug("Decompression failed for encoding %s: %s", enc, exc)
+        return None, InspectionStatus.EXTRACTION_FAILED
+
+
 def normalize_flow(flow: http.HTTPFlow, settings: Settings) -> NormalizedEvent:
     """Normalize an intercepted mitmproxy HTTPFlow into a NormalizedEvent.
 
-    Applies:
-    1. Allowlisted metadata extraction with strict header sanitization.
-    2. Request ID extraction or deterministic correlation ID propagation.
-    3. Pseudonymous session ID extraction from the one agreed header.
-    4. Hard body-size cap enforcement.
-    5. Factual inspection status classification.
+    Implements complete classification logic for all 8 inspection statuses:
+    1. Scheme & protocol validation (unsupported_protocol for QUIC, ws, wss, ftp).
+    2. Method validation (metadata_only for HTTPS CONNECT tunnel handshake).
+    3. Policy exemption check (not_attempted for static assets / bypass flag).
+    4. Streaming validation (unsupported_protocol for unbuffered streaming).
+    5. Hard body-size cap enforcement (body_too_large).
+    6. Truncated framing validation (extraction_failed).
+    7. Safe decompression with bomb defense (body_too_large / extraction_failed).
+    8. Content-type and UTF-8 validation (inspected / unsupported_content_type / extraction_failed).
     """
     request = flow.request
     if not request:
@@ -98,50 +215,7 @@ def normalize_flow(flow: http.HTTPFlow, settings: Settings) -> NormalizedEvent:
     if not sanitized_path.startswith("/"):
         sanitized_path = "/" + sanitized_path
 
-    # 4. Content Type & Raw Payload Inspection
-    raw_content = request.content or b""
-    content_length = len(raw_content)
-    content_type_raw = _get_header(request.headers, "content-type") or "application/octet-stream"
-    content_type_header = content_type_raw.lower()
-    # Strip parameters like charset from MIME type for classification
-    mime_type = content_type_header.split(";")[0].strip()
-
-    max_bytes = settings.max_request_body_bytes
-    inspectable_content: str | None = None
-    inspection_status: InspectionStatus
-
-    if content_length == 0:
-        inspection_status = InspectionStatus.METADATA_ONLY
-        inspectable_content = None
-    elif content_length > max_bytes:
-        # Hard body-size cap exceeded: defined behavior in Phase 11
-        inspection_status = InspectionStatus.BODY_TOO_LARGE
-        inspectable_content = None
-        logger.warning(
-            "Request %s body size (%d bytes) exceeds cap (%d bytes); marked body_too_large.",
-            correlation_id,
-            content_length,
-            max_bytes,
-        )
-    else:
-        # Check if content type is inspectable text
-        is_text = any(sub in mime_type for sub in TEXT_CONTENT_TYPE_SUBSTRINGS)
-        if is_text:
-            try:
-                inspectable_content = raw_content.decode("utf-8")
-                inspection_status = InspectionStatus.INSPECTED
-            except UnicodeDecodeError:
-                inspectable_content = None
-                inspection_status = InspectionStatus.EXTRACTION_FAILED
-                logger.debug(
-                    "Request %s failed UTF-8 decoding; marked extraction_failed.",
-                    correlation_id,
-                )
-        else:
-            inspectable_content = None
-            inspection_status = InspectionStatus.UNSUPPORTED_CONTENT_TYPE
-
-    # 5. Safe Allowlisted Metadata
+    # Metadata extraction
     metadata: dict[str, Any] = {}
     if flow.client_conn and flow.client_conn.peername:
         metadata["client_ip"] = flow.client_conn.peername[0]
@@ -151,11 +225,130 @@ def normalize_flow(flow: http.HTTPFlow, settings: Settings) -> NormalizedEvent:
     if user_agent:
         metadata["user_agent"] = user_agent[:256]
 
-    # Include sanitized query parameter keys only (no values)
     if "?" in raw_path:
         query_part = raw_path.split("?", 1)[1]
         param_keys = [kv.split("=")[0] for kv in query_part.split("&") if kv]
         metadata["query_param_keys"] = [k[:64] for k in param_keys[:20]]
+
+    # Content length & content type
+    # Safe retrieval of raw wire bytes without mitmproxy's un-guarded automatic decode
+    try:
+        raw_val = getattr(request, "raw_content", None)
+        raw_content = raw_val if isinstance(raw_val, bytes) else getattr(request, "content", None)
+        raw_content = raw_content if isinstance(raw_content, bytes) else b""
+    except Exception:
+        raw_content = b""
+
+    content_length = len(raw_content)
+    content_type_raw = _get_header(request.headers, "content-type") or "application/octet-stream"
+    content_type_header = content_type_raw.lower()
+    mime_type = content_type_header.split(";")[0].strip()
+
+    max_bytes = settings.max_request_body_bytes
+    inspectable_content: str | None = None
+    inspection_status: InspectionStatus
+
+    # -------------------------------------------------------------------------
+    # CLASSIFICATION LOGIC (PHASE 12)
+    # -------------------------------------------------------------------------
+
+    # Case 1: Scheme / Protocol Unsupported (HTTP/3, QUIC, WebSocket, FTP)
+    is_quic = (
+        scheme == "quic"
+        or flow.metadata.get("argus_protocol") in ("quic", "http/3")
+        or _get_header(request.headers, "upgrade") == "websocket"
+        or scheme in ("ws", "wss", "ftp")
+    )
+    if scheme not in SUPPORTED_SCHEMES or is_quic:
+        inspection_status = InspectionStatus.UNSUPPORTED_PROTOCOL
+        inspectable_content = None
+
+    # Case 2: HTTPS CONNECT Handshake (Tunnel metadata only; never "inspected")
+    elif method == "CONNECT":
+        inspection_status = InspectionStatus.METADATA_ONLY
+        inspectable_content = None
+
+    # Case 3: Policy Not-Attempted Inspection (Static safe assets, bypass flag)
+    elif (
+        flow.metadata.get("argus_not_attempted") is True
+        or _get_header(request.headers, "x-argus-bypass-inspection") == "true"
+        or any(sanitized_path.lower().endswith(ext) for ext in STATIC_ASSET_EXTENSIONS)
+    ):
+        inspection_status = InspectionStatus.NOT_ATTEMPTED
+        inspectable_content = None
+
+    # Case 4: Unbuffered Live Streaming Bodies & Streaming MIME types
+    elif flow.metadata.get("argus_streaming") == "unbuffered" or mime_type == "text/event-stream":
+        inspection_status = InspectionStatus.UNSUPPORTED_PROTOCOL
+        inspectable_content = None
+
+    # Case 5: Empty Body (Headers / metadata only)
+    elif content_length == 0:
+        inspection_status = InspectionStatus.METADATA_ONLY
+        inspectable_content = None
+
+    # Case 6: Hard Body-Size Cap Exceeded
+    elif content_length > max_bytes:
+        inspection_status = InspectionStatus.BODY_TOO_LARGE
+        inspectable_content = None
+        logger.warning(
+            "Request %s raw body size (%d bytes) exceeds cap (%d bytes); marked body_too_large.",
+            correlation_id,
+            content_length,
+            max_bytes,
+        )
+
+    else:
+        # Case 7: Truncated Framing Check (Content-Length mismatch)
+        cl_header = _get_header(request.headers, "content-length")
+        is_truncated = False
+        if cl_header:
+            try:
+                expected_len = int(cl_header.strip())
+                if content_length < expected_len - 5:
+                    is_truncated = True
+            except ValueError:
+                pass
+
+        if is_truncated:
+            inspection_status = InspectionStatus.EXTRACTION_FAILED
+            inspectable_content = None
+            logger.debug(
+                "Request %s content length mismatch (%d < expected %s); marked extraction_failed.",
+                correlation_id,
+                content_length,
+                cl_header,
+            )
+        else:
+            # Case 8: Compressed Payload Decompression (gzip, deflate, zlib)
+            content_encoding = _get_header(request.headers, "content-encoding") or ""
+            decomp_bytes, decomp_status = decompress_payload(
+                raw_content, content_encoding, settings
+            )
+
+            if decomp_status != InspectionStatus.INSPECTED:
+                # Decompression resulted in BODY_TOO_LARGE, EXTRACTION_FAILED, or UNSUPPORTED
+                inspection_status = decomp_status
+                inspectable_content = None
+            else:
+                inspectable_bytes = decomp_bytes or b""
+
+                # Case 9: Content Type & Text Inspection
+                is_text = any(sub in mime_type for sub in TEXT_CONTENT_TYPE_SUBSTRINGS)
+                if is_text:
+                    try:
+                        inspectable_content = inspectable_bytes.decode("utf-8")
+                        inspection_status = InspectionStatus.INSPECTED
+                    except UnicodeDecodeError:
+                        inspectable_content = None
+                        inspection_status = InspectionStatus.EXTRACTION_FAILED
+                        logger.debug(
+                            "Request %s failed UTF-8 decoding; marked extraction_failed.",
+                            correlation_id,
+                        )
+                else:
+                    inspectable_content = None
+                    inspection_status = InspectionStatus.UNSUPPORTED_CONTENT_TYPE
 
     return NormalizedEvent(
         event_id=f"evt-{uuid.uuid4().hex[:16]}",
