@@ -148,12 +148,29 @@ ruff format .
 - `test_policy_agent_does_not_mutate_or_enforce`: Verifies agent returns evidence only and does not execute network enforcement.
 - `test_agents_timeout_enforcement`: Verifies both agents honor deadline budget and return `AgentStatus.TIMED_OUT`.
 
+### H. Risk Assessment and Explanation Agents (`tests/unit/test_risk_and_explanation_agents.py`)
+- `test_score_to_risk_level_cutoffs`: Asserts exact cutoff thresholds for LOW, MEDIUM, HIGH, and CRITICAL per rubric.
+- `test_risk_agent_clean_traffic_zero_score`: Asserts clean event to approved destination scores 0.0 (LOW).
+- `test_risk_agent_single_finding_and_caps`: Asserts individual finding score additions and category caps (secrets capped at 60.0).
+- `test_risk_agent_additive_combination_and_critical_level`: Asserts secret (capped at 60.0) + prohibited destination (40.0) hits 100.0 (CRITICAL).
+- `test_risk_agent_unsupported_or_blindspot_inspection_adds_risk`: Asserts uninspected blindspots (`metadata_only`, `unsupported_content_type`, etc.) add score penalty (+10 to +25) and transparent limitations.
+- `test_risk_agent_analysis_unavailable_yields_null_score`: Asserts `ANALYSIS_UNAVAILABLE` yields `score=None` (never fake 0.0) with `AgentStatus.FAILED`.
+- `test_risk_agent_deadline_timeout`: Asserts expired deadline budget yields `AgentStatus.TIMED_OUT`.
+- `test_risk_agent_low_score_vs_mandatory_policy_separation`: Proves low risk score does not negate mandatory policy match.
+- `test_risk_agent_conflicting_signals`: Asserts handling of conflicting signals (benign findings vs prohibited destination) yields balanced bounded score.
+- `test_explanation_agent_grounding_matched_rules_and_reasons`: Asserts explanation summary, key reasons, and recommendation ground strictly in matched rule IDs and signals without hallucination.
+- `test_explanation_agent_uninspected_traffic_honest_grounding`: Asserts uninspected traffic explanation honestly states inspection status and limitations.
+- `test_explanation_agent_redacts_secrets_in_text`: Asserts API keys, credentials, and bearer tokens are masked before inclusion in explanation.
+- `test_explanation_agent_internal_error_invokes_fallback`: Asserts internal exception during explanation generation gracefully triggers deterministic fallback template (`EXP-FALLBACK-001`).
+- `test_explanation_agent_timeout`: Asserts expired deadline budget yields `AgentStatus.TIMED_OUT`.
+- `test_explanation_agent_recommendations_per_decision`: Asserts tailored, safe recommendations for BLOCK, ESCALATE, WARN, and ALLOW decisions.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 6 | Notes |
+| Command / Capability | Status in Phase 7 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (93/93) | Tests config, safe logging, destination, schemas, privacy, detectors, ReDoS, policy, Content Agent, Destination Trust Agent, and Policy Evaluation Agent. |
+| `pytest -v` (Unit tests) | **Executed & Passing** (108/108) | Tests config, safe logging, destination simulator, schemas, privacy, detectors, ReDoS, policy, Content Agent, Destination Trust Agent, Policy Evaluation Agent, Risk Assessment Agent, and Explanation Agent. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
 | `pyrefly check` (Type checker) | **Executed & Passing** (0 errors) | Meta's Pyrefly static type checker validation. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
@@ -162,4 +179,5 @@ ruff format .
 | Multi-agent orchestration | **Untested (Deferred)** | Pipeline orchestration begins in Phase 8. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
+
 
