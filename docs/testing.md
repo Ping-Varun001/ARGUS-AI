@@ -165,19 +165,44 @@ ruff format .
 - `test_explanation_agent_timeout`: Asserts expired deadline budget yields `AgentStatus.TIMED_OUT`.
 - `test_explanation_agent_recommendations_per_decision`: Asserts tailored, safe recommendations for BLOCK, ESCALATE, WARN, and ALLOW decisions.
 
+### I. Orchestrator and Deterministic Decision Engine (`tests/unit/test_orchestrator_and_decision_engine.py`)
+- `test_precedence_row_1_internal_error_triggers_failure_policy`: Asserts internal error triggers failure policy (`BLOCK`), deciding row = 1.
+- `test_precedence_row_1_invalid_policy_fails_closed`: Asserts missing/invalid policy defaults to fail-closed `BLOCK`, deciding row = 1.
+- `test_precedence_row_2_mandatory_block_rule_matched`: Asserts mandatory BLOCK rule matched unconditionally produces `BLOCK`, deciding row = 2.
+- `test_precedence_row_3_advisory_rule_produces_warn`: Asserts advisory rule match produces `WARN`, deciding row = 3.
+- `test_precedence_row_3_strictest_explicit_rule_wins`: Asserts strictest explicit action wins when multiple rules match (`ESCALATE` > `WARN`).
+- `test_precedence_row_4_inspection_status_matrix`: Parametrized test across all status x destination class combinations verifying D2 matrix outcomes.
+- `test_precedence_row_5_incomplete_analysis_failure_policy`: Asserts `analysis_complete=False` applies incomplete analysis failure policy (`ESCALATE`), deciding row = 5.
+- `test_precedence_row_6_risk_score_thresholds`: Asserts risk scores raise outcome to WARN or ESCALATE (never BLOCK even at 99.0).
+- `test_precedence_row_6_risk_score_null_conservative_policy`: Asserts null risk score skips thresholds, records limitations, and applies conservative setting.
+- `test_precedence_row_7_clean_traffic_default_allow`: Asserts clean event to approved destination produces `ALLOW`, deciding row = 7.
+- `test_interaction_mandatory_block_supersedes_failed_agent`: Proves mandatory BLOCK (Row 2) stands even if downstream agents fail (Row 5).
+- `test_interaction_mandatory_block_supersedes_low_risk_score`: Proves mandatory BLOCK (Row 2) stands even if composite risk score is 0.0 (Row 6).
+- `test_interaction_metadata_only_unknown_supersedes_advisory_warn`: Proves Row 4 ESCALATE supersedes Row 3 WARN.
+- `test_interaction_row4_warn_raised_by_row6_high_score`: Proves Row 4 WARN is raised to ESCALATE by Row 6 high score (strictness monotonicity).
+- `test_fixed_agent_registry_count_and_optional_agents`: Verifies fixed 7-agent registry; optional agents (`behavior_risk_agent`, `llm_assisted_agent`) return explicit `SKIPPED` with `AGENT_NOT_CONFIGURED`.
+- `test_orchestrator_clean_traffic_full_pipeline`: Verifies complete 5-stage pipeline produces structured `AnalysisResponse` with all 7 agents recorded.
+- `test_orchestrator_slow_agent_timeout_enforced`: Proves CPU-bound/sleeping slow agent is aborted by worker thread timeout budget, setting `AgentStatus.TIMED_OUT` and `analysis_complete=False`.
+- `test_orchestrator_crashing_agent_handled_visibly`: Proves agent exceptions are caught cleanly, marked `AgentStatus.FAILED`, and trigger Row 5 failure policy.
+- `test_orchestrator_output_bounding_enforced`: Proves agent findings exceeding `max_agent_findings` (50) are safely truncated with limitation recorded.
+- `test_orchestrator_mandatory_policy_block_cannot_be_overridden`: Proves request with synthetic secret triggers mandatory policy BLOCK regardless of destination or scores.
+- `test_orchestrator_malformed_agent_output_sanitized`: Proves malformed non-Pydantic agent output is safely handled as `AgentStatus.FAILED` without crashing pipeline.
+- `test_orchestrator_explanation_after_decision`: Proves Stage 5 explanation agent executes post-decision and grounds explanation in the actual decision from Stage 4.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 7 | Notes |
+| Command / Capability | Status in Phase 8 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (108/108) | Tests config, safe logging, destination simulator, schemas, privacy, detectors, ReDoS, policy, Content Agent, Destination Trust Agent, Policy Evaluation Agent, Risk Assessment Agent, and Explanation Agent. |
+| `pytest -v` (Unit tests) | **Executed & Passing** (140/140) | Tests config, safe logging, destination simulator, schemas, privacy, detectors, ReDoS, policy, Content Agent, Destination Trust Agent, Policy Evaluation Agent, Risk Assessment Agent, Explanation Agent, Decision Precedence Table (Rows 1–7), and Pipeline Orchestrator. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
 | `pyrefly check` (Type checker) | **Executed & Passing** (0 errors) | Meta's Pyrefly static type checker validation. |
+| Multi-agent orchestration | **Executed & Passing** (32 tests) | 5-stage pipeline, fixed 7-agent registry, thread isolation, timeout enforcement, output bounding, and Decision Precedence Table. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
 | `mitmproxy` proxy commands | **Untested (Deferred)** | Proxy adapter implementation begins in Phase 10. |
-| Multi-agent orchestration | **Untested (Deferred)** | Pipeline orchestration begins in Phase 8. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
+
 
 
