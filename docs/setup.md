@@ -155,5 +155,49 @@ Standard HTTP libraries and web browsers frequently bypass configured proxies wh
   ```
 - **Limitations**: In Phase 10, deep HTTPS body inspection is not claimed. Certificate pinning cannot be bypassed, and HTTP/3 (QUIC) is unsupported.
 
+---
+
+## 8. Audit Database Setup & Management (Phase 14)
+
+### 8.1 Local PostgreSQL with Docker Compose
+A standalone PostgreSQL 16 service is configured in `docker-compose.yml`:
+```bash
+# Start PostgreSQL container in background
+docker compose up -d postgres
+
+# Check container status and health
+docker compose ps
+```
+The database listens on `localhost:5432` with:
+- Database: `argus_audit`
+- User: `argus`
+- Password: `argus_secure_password`
+- Connection URL: `postgresql://argus:argus_secure_password@localhost:5432/argus_audit`
+
+### 8.2 Database Migrations (Alembic)
+Apply or inspect database migrations:
+```bash
+# Run all pending migrations to head
+alembic upgrade head
+
+# Roll back the most recent migration
+alembic downgrade -1
+
+# View migration history
+alembic history --verbose
+```
+
+### 8.3 Zero-Dependency Test Mode
+In automated tests (`ARGUS_ENVIRONMENT=test`), the database layer automatically defaults to an isolated, self-contained SQLite database (`sqlite:///./data/test_audit.db`) with foreign key enforcement enabled. No running Docker daemon or external PostgreSQL service is required for running the test suite.
+
+### 8.4 Event Query API & Admin Authentication (Owner Decisions D7, D8, D9)
+- **Admin Header (D9)**: `X-ARGUS-Admin-Key` (configured via `ARGUS_ADMIN_KEY`).
+- **Query Events**: `GET /api/v1/events?page=1&page_size=20&decision=BLOCK`
+- **View Event Details**: `GET /api/v1/events/{event_id}`
+- **Purge Expired Records (D7)**: `POST /api/v1/admin/purge?retention_days=30`
+- **Test Database Reset (D7)**: `POST /api/v1/admin/reset` (enabled only in test mode)
+- **Emergency Fallback Log (D8)**: If database writes fail, events are appended to `data/emergency_audit_fallback.jsonl`.
+- **Import Legacy Logs**: `POST /api/v1/admin/import-enforcement-log`
+
 
 

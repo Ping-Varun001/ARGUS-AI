@@ -22,8 +22,7 @@ import httpx
 from mitmproxy import http
 from pydantic import ValidationError
 
-from argus_ai.api.app import API_KEY_HEADER
-from argus_ai.config import Settings, get_settings
+from argus_ai.config import API_KEY_HEADER, Settings, get_settings
 from argus_ai.core.decisions import EnforcementStatus, InspectionStatus, PolicyDecision
 from argus_ai.core.normalized_event import NormalizedEvent
 from argus_ai.core.policy_types import AnalysisResponse
@@ -83,6 +82,12 @@ class ArgusProxyAdapter:
 
         log_path = getattr(self.settings, "enforcement_log_path", "data/enforcement.jsonl")
         self.enforcement_logger = enforcement_logger or EnforcementLogger(log_path=log_path)
+        if self.enforcement_logger.audit_service is None and getattr(
+            self.settings, "audit_db_enabled", True
+        ):
+            from argus_ai.db.audit_service import AuditService
+
+            self.enforcement_logger.audit_service = AuditService(settings=self.settings)
 
         # Lifecycle and observable metrics
         self.is_running: bool = False

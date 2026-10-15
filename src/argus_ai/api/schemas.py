@@ -1,0 +1,149 @@
+"""API Schemas for Audit Event Query and Management (Phase 14).
+
+Guarantees:
+- Inspectable raw bodies and secret strings are NEVER exposed in any response schema.
+- Redacted evidence excerpts only.
+- Tripartite statuses (policy_decision, inspection_status, enforcement_status)
+  are distinctly separated.
+"""
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class FindingDetail(BaseModel):
+    """Sanitized evidence finding detail."""
+
+    finding_id: str
+    agent_run_id: str | None = None
+    detector_name: str
+    rule_id: str | None = None
+    detector_version: str = "1.0.0"
+    category: str
+    confidence: float
+    severity: str
+    redacted_evidence: str
+    start_offset: int | None = None
+    end_offset: int | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentRunDetail(BaseModel):
+    """Audit detail of individual agent execution."""
+
+    run_id: str
+    agent_name: str
+    status: str
+    schema_version: str = "1.0"
+    started_at: str
+    completed_at: str
+    latency_ms: float
+    reason_codes: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    error_code: str | None = None
+
+
+class PolicyDecisionDetail(BaseModel):
+    """Audit detail of deterministic policy decision."""
+
+    decision_id: str
+    policy_decision: str
+    risk_score: float | None = None
+    risk_level: str
+    matched_rule_ids: list[str] = Field(default_factory=list)
+    reason_codes: list[str] = Field(default_factory=list)
+    analysis_complete: bool = True
+    explanation: str
+    policy_version: str = "1.0"
+    decided_at: str
+
+
+class EnforcementResultDetail(BaseModel):
+    """Audit detail of actual network enforcement action."""
+
+    result_id: str
+    policy_decision: str
+    enforcement_status: str
+    enforcement_action: str
+    enforcement_error_code: str | None = None
+    proxy_response_status: int | None = None
+    destination_test_receipt_id: str | None = None
+    enforced_at: str
+    is_failure_policy: bool = False
+    failure_reason: str | None = None
+
+
+class EventSummaryResponse(BaseModel):
+    """Compact summary of a normalized event for list queries."""
+
+    event_id: str
+    correlation_id: str
+    schema_version: str = "1.0"
+    timestamp_utc: str
+    source_type: str = "proxy"
+    method: str
+    scheme: str
+    destination_host: str
+    destination_port: int
+    sanitized_path: str
+    content_type: str
+    content_length: int
+    inspection_status: str
+    extraction_status: str
+    pseudonymous_session_id: str | None = None
+    content_fingerprint: str | None = None
+    policy_decision: str | None = None
+    enforcement_status: str | None = None
+    risk_score: float | None = None
+    risk_level: str | None = None
+    findings_count: int = 0
+
+
+class EventDetailResponse(BaseModel):
+    """Full auditable event detail with complete evidence relationships."""
+
+    event_id: str
+    correlation_id: str
+    schema_version: str = "1.0"
+    timestamp_utc: str
+    source_type: str = "proxy"
+    method: str
+    scheme: str
+    destination_host: str
+    destination_port: int
+    sanitized_path: str
+    content_type: str
+    content_length: int
+    inspection_status: str
+    extraction_status: str
+    pseudonymous_session_id: str | None = None
+    content_fingerprint: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+    policy_decision: PolicyDecisionDetail | None = None
+    enforcement_result: EnforcementResultDetail | None = None
+    agent_runs: list[AgentRunDetail] = Field(default_factory=list)
+    findings: list[FindingDetail] = Field(default_factory=list)
+
+
+class EventQueryResponse(BaseModel):
+    """Paginated event query results."""
+
+    total: int
+    limit: int
+    offset: int
+    events: list[EventSummaryResponse]
+
+
+class RetentionPurgeRequest(BaseModel):
+    """Retention purge request parameters."""
+
+    retention_days: int = Field(default=30, ge=1, le=365)
+
+
+class RetentionPurgeResponse(BaseModel):
+    """Retention purge execution outcome."""
+
+    status: str = "purged"
+    deleted_count: int
+    retention_days: int
