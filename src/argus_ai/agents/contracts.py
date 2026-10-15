@@ -1,4 +1,23 @@
-"""Agent input contract data models for the ARGUS AI multi-agent analysis pipeline."""
+"""Agent input contract data models for the ARGUS AI multi-agent analysis pipeline.
+
+PIPELINE EXECUTION ORDERING (for Phase 8 Orchestrator):
+-------------------------------------------------------
+Stage 1: Independent Analysis Agents (can execute concurrently):
+  - ContentInspectionAgent: analyzes inspectable_content via deterministic detectors.
+  - DestinationTrustAgent: classifies destination host via local policy into
+    [approved, restricted, unknown, prohibited].
+
+Stage 2: Policy Evaluation (staged dependency):
+  - PolicyEvaluationAgent: REQUIRES Stage 1 outputs (content findings + destination
+    classification). Evaluates declarative mandatory and advisory policy rules.
+
+Stage 3: Contextual Risk Assessment:
+  - BehaviorRiskAgent: evaluates historical/session signals (when authorized).
+  - RiskAssessmentAgent: aggregates all findings into 0-100 score & level.
+
+Stage 4: Post-Decision Explanation:
+  - ExplanationAgent: generates auditable rationale citing validated findings.
+"""
 
 from pydantic import BaseModel, Field
 

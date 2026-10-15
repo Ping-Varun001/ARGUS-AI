@@ -90,3 +90,38 @@ Owner Decision **D3** establishes:
 - **Security Test Default**: `fail-closed` (refuses in-scope requests when the analysis service is unavailable).
 - **Runtime Configurable**: Deployments can select `mode: fail-open` via `FAILURE_POLICY` environment variable if business continuity mandates forwarding during outages.
 - **Audit Logging**: Any fallback enforcement records an explicit reason code indicating that failure policy, rather than normal inspection, governed the decision.
+
+---
+
+## 4. Destination Classification and Safe Normalization (Phase 6)
+
+The **Destination Trust / Context Agent** classifies destination hosts using strictly local configuration:
+1. **Four Canonical Classes**:
+   - `approved`: Whitelisted enterprise destinations (e.g. `localhost`, `127.0.0.1`, `approved.corp.local`).
+   - `restricted`: Authorized partner or sensitive internal destinations (e.g. `partner-api.external.com`, `restricted.corp.local`).
+   - `unknown`: Any destination not listed in local configuration. **Unknown is never mislabeled as malicious; no reputation claims are made.**
+   - `prohibited`: Explicitly denylisted destinations subject to mandatory blocking (e.g. `prohibited.test`).
+
+2. **Safe Host Normalization Pipeline (`normalize_host`)**:
+   - **Scheme & Path Stripping**: Safely strips `http://`, `https://`, URL paths, query parameters, and fragments.
+   - **Port Canonicalization**: Extracts and strips explicit ports from hostnames, IPv4, and bracketed IPv6 (`[::1]:8081` -> `::1`).
+   - **FQDN Normalization**: Strips trailing dots (e.g. `host.` -> `host`) and converts ASCII characters to lowercase.
+   - **Lookalike / IDN Homoglyph Resistance**: Encodes non-ASCII Unicode characters into ASCII Punycode (`uts46=True`). Homoglyphic spoofing attempts (e.g., Cyrillic 'о' mimicking Latin 'o') yield Punycode domains (e.g. `xn--...`) that fail exact-match checks against the ASCII allow-list and safely fall through to `unknown`.
+   - **Malformed / Missing Inputs**: Gracefully handled without unhandled exceptions; assigned to `unknown` with limitations recorded.
+
+---
+
+## 5. Policy Evaluation Agent (Phase 6)
+
+The **Policy Evaluation Agent** evaluates normalized event metadata, content findings, destination classification, and optional authorized session attributes against the versioned policy:
+1. **Deterministic Rule Matching**:
+   - **Destination-Only Rules**: Rules with `category="*"` match based solely on destination class (e.g. `POL-MAND-PROHIB-001`).
+   - **Content-Only Rules**: Rules matching specific finding categories (e.g. `synthetic_secret`) or detector rule IDs (e.g. test markers).
+   - **Combined Rules**: Rules requiring simultaneous content finding match and destination class match (e.g. `POL-MAND-PII-RESTRICT` matching `synthetic_pii` to an `unknown` destination).
+2. **Mandatory vs Advisory Actions**:
+   - `mandatory`: Actions that the Deterministic Decision Engine must enforce (e.g. `BLOCK`). Cannot be overridden by low risk scores or LLM opinions.
+   - `advisory`: Informational findings (e.g. `WARN`, `ESCALATE`) that contribute to risk assessment and explanations.
+3. **Fail-Visible Policy Configuration**:
+   - If policy configuration is malformed, missing required fields, or exhibits conflicting destination categories, `PolicyEvaluationAgent` marks status as `FAILED` (`error_code="INVALID_POLICY_CONFIGURATION"`). It **never silently disables security controls or defaults to an unsafe allow**.
+4. **Authority Boundary**:
+   - The Policy Evaluation Agent returns structured findings and recommended actions; it possesses **zero network enforcement authority**. Final enforcement decisions remain strictly with the Decision Engine (Phase 8).

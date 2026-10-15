@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 5 — Content Inspection Agent
+- **Current Phase**: Phase 6 — Destination Trust and Policy Agents
 - **Current Status**: Complete
-- **Repository Branch**: `phase-05-content-inspection-agent`
-- **Baseline LOC**: ~3040 LOC
+- **Repository Branch**: `phase-06-destination-and-policy-agents`
+- **Baseline LOC**: ~3550 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -30,7 +30,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **3** | Schemas and Analysis API | Tier 1 | Phase 1 | 2026-10-21 | Complete | Pydantic contracts stable & tested; tripartite enums fixed; transient content privacy verified (absent in repr/dump/JSON/DB); auth enforced on /api/v1/analyze; placeholder clearly marked (39/39 tests pass). |
 | **4** | Detector Library & Policy Config | Tier 1 | Phase 3 | 2026-10-23 | Complete | Deterministic regex/pattern detectors; linear-time ReDoS tests; complete 32-entry D2 matrix & D3 failure policy; frozen held-out split created (54/54 tests pass). |
 | **5** | Content Inspection Agent | Tier 1 | Phase 4 | 2026-10-25 | Complete | Content Agent returns structured findings; redaction works; bounded execution & timeout tests pass; unavailable content marked skipped (71/71 tests pass). |
-| **6** | Destination Trust & Policy Agents | Tier 1 | Phases 4, 5 | 2026-10-27 | Pending | Destination categorizer & policy evaluation agents return structured findings; rule precedence verified. |
+| **6** | Destination Trust & Policy Agents | Tier 1 | Phases 4, 5 | 2026-10-27 | Complete | Both agents satisfy common contract; safe host normalization & lookalike resistance verified; rule precedence & visible invalid config failures tested (93/93 tests pass). |
 | **7** | Risk Assessment & Explanation Agents | Tier 1 | Phase 6 | 2026-10-29 | Pending | Calibrated 0-100 scoring rubric; grounded auditable explanation agent; cannot override policy. |
 | **8** | Orchestrator & Deterministic Decision Engine | Tier 1 | Phase 7 | 2026-10-31 | Pending | Staged execution order; Decision Precedence Table fully implemented; decision cannot be overridden. |
 | **9** | Analysis API End-to-End Tests | Tier 1 | Phase 8 | 2026-11-02 | Pending | Full suite of mock requests through Analysis API; reason codes & fallback tests pass. |

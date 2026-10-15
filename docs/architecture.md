@@ -159,3 +159,27 @@ Response returned by Analysis API to proxy gateway:
 ### 4.5 `EnforcementResult`
 Record of actual network action executed by proxy adapter:
 - `event_id`, `correlation_id`, `policy_decision`, `enforcement_status`, `enforcement_action`, `enforcement_error_code`, `proxy_response_status`, `destination_test_receipt_id`, `enforced_at`.
+
+---
+
+## 5. Concrete Analysis Agents (Phases 5 & 6)
+
+### 5.1 `ContentInspectionAgent` (Phase 5)
+- **Execution**: Thread-isolated via `BaseAgent`.
+- **Function**: Executes linear-time deterministic detectors on `inspectable_content`.
+- **Honesty Invariant**: Non-inspected traffic is marked `AgentStatus.SKIPPED` (never described as clean).
+- **Bounds**: Findings count capped (default 50) and execution timeout enforced.
+
+### 5.2 `DestinationTrustAgent` (Phase 6)
+- **Execution**: Thread-isolated via `BaseAgent` (Stage 1 concurrent).
+- **Function**: Classifies destination host against local configuration into `approved`, `restricted`, `unknown`, `prohibited`.
+- **Normalization**: Safely strips schemes, paths, queries, and ports; canonicalizes FQDNs.
+- **Lookalike Resistance**: Uses IDNA/Punycode encoding (`uts46=True`) to prevent Unicode homoglyph spoofing.
+- **Reputation Invariant**: Unlisted destinations are classified strictly as `unknown` without malicious reputation claims.
+
+### 5.3 `PolicyEvaluationAgent` (Phase 6)
+- **Execution**: Thread-isolated via `BaseAgent` (Stage 2 dependent).
+- **Dependency**: Evaluates metadata, content findings, destination classification, and authorized session attributes.
+- **Rule Matching**: Deterministically matches destination-only, content-only, and combined policy rules.
+- **Fail-Visible Invariant**: Malformed or conflicting policy configurations immediately fail with `AgentStatus.FAILED` (`INVALID_POLICY_CONFIGURATION`), never silently disabling controls.
+- **Evidence-Only Invariant**: Produces policy match findings and mandatory action recommendations; holds zero network enforcement authority.
