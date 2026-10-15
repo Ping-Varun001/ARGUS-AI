@@ -162,7 +162,7 @@ Record of actual network action executed by proxy adapter:
 
 ---
 
-## 5. Concrete Analysis Agents (Phases 5 & 6)
+## 5. Concrete Analysis Agents (Phases 5, 6 & 7)
 
 ### 5.1 `ContentInspectionAgent` (Phase 5)
 - **Execution**: Thread-isolated via `BaseAgent`.
@@ -183,3 +183,19 @@ Record of actual network action executed by proxy adapter:
 - **Rule Matching**: Deterministically matches destination-only, content-only, and combined policy rules.
 - **Fail-Visible Invariant**: Malformed or conflicting policy configurations immediately fail with `AgentStatus.FAILED` (`INVALID_POLICY_CONFIGURATION`), never silently disabling controls.
 - **Evidence-Only Invariant**: Produces policy match findings and mandatory action recommendations; holds zero network enforcement authority.
+
+### 5.4 `RiskAssessmentAgent` (Phase 7)
+- **Execution**: Thread-isolated via `BaseAgent` (Stage 3 dependent).
+- **Function**: Aggregates prior findings, destination trust class, and inspection status into an auditable 0–100 score and categorical level (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) using the deterministic rubric (`docs/risk_rubric.md`, Owner Decision D4).
+- **Per-Feature Additivity**: Applies bounded category caps (secrets +60.0 cap, PII +45.0 cap) and destination context weighting (+0.0 to +40.0).
+- **Honesty Invariant**: Inspection blindspots add limitations and risk (+10.0 to +25.0) rather than assuming safety.
+- **Failure Transparency**: Missing input, deadline expiry, or `ANALYSIS_UNAVAILABLE` yields a `None` score (never a fake `0.0`), with `AgentStatus.FAILED`.
+- **Authority Invariant**: Score is advisory only. Score alone **never causes `BLOCK`**; mandatory policy rules remain strictly authoritative even at low risk scores.
+
+### 5.5 `ExplanationAgent` (Phase 7)
+- **Execution**: Thread-isolated via `BaseAgent` (Stage 4 post-decision).
+- **Function**: Assembles an auditable, human- and machine-readable explanation grounded strictly in the evaluated decision, matched rule IDs, destination classification, inspection status, and risk contributions.
+- **Grounding Invariant**: Cites only actual observed rule IDs and signal indicators; cannot invent evidence, fabricate unseen findings, or misrepresent uninspected traffic.
+- **Privacy & Redaction**: Plaintext secrets and sensitive content are strictly redacted via safe placeholder replacement.
+- **Deterministic Fallback**: If dynamic explanation formatting encounters an internal error, gracefully reverts to a deterministic static fallback template (`EXP-FALLBACK-001`) to maintain fail-safe auditability without crashing.
+

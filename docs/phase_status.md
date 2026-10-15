@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 6 — Destination Trust and Policy Agents
-- **Current Status**: Complete
-- **Repository Branch**: `phase-06-destination-and-policy-agents`
-- **Baseline LOC**: ~3550 LOC
+- **Current Phase**: Phase 7 — Risk Assessment and Explanation Agents
+- **Current Status**: Complete (Awaiting Owner Review)
+- **Repository Branch**: `phase-07-risk-and-explanation-agents`
+- **Baseline LOC**: ~4150 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -31,7 +31,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **4** | Detector Library & Policy Config | Tier 1 | Phase 3 | 2026-10-23 | Complete | Deterministic regex/pattern detectors; linear-time ReDoS tests; complete 32-entry D2 matrix & D3 failure policy; frozen held-out split created (54/54 tests pass). |
 | **5** | Content Inspection Agent | Tier 1 | Phase 4 | 2026-10-25 | Complete | Content Agent returns structured findings; redaction works; bounded execution & timeout tests pass; unavailable content marked skipped (71/71 tests pass). |
 | **6** | Destination Trust & Policy Agents | Tier 1 | Phases 4, 5 | 2026-10-27 | Complete | Both agents satisfy common contract; safe host normalization & lookalike resistance verified; rule precedence & visible invalid config failures tested (93/93 tests pass). |
-| **7** | Risk Assessment & Explanation Agents | Tier 1 | Phase 6 | 2026-10-29 | Pending | Calibrated 0-100 scoring rubric; grounded auditable explanation agent; cannot override policy. |
+| **7** | Risk Assessment & Explanation Agents | Tier 1 | Phase 6 | 2026-10-29 | Complete | Rubric defined in docs/risk_rubric.md (D4 resolved); reproducible 0–100 scores; grounded explanations citing actual rules; secrets redacted; mandatory policy authoritative even at low score (108/108 tests pass). |
 | **8** | Orchestrator & Deterministic Decision Engine | Tier 1 | Phase 7 | 2026-10-31 | Pending | Staged execution order; Decision Precedence Table fully implemented; decision cannot be overridden. |
 | **9** | Analysis API End-to-End Tests | Tier 1 | Phase 8 | 2026-11-02 | Pending | Full suite of mock requests through Analysis API; reason codes & fallback tests pass. |
 | **10** | Minimal mitmproxy Adapter | Tier 1 | Phases 2, 9 | 2026-11-04 | Pending | Async request hook routes traffic to Analysis API; basic allow/block network actions demonstrated. |
@@ -55,7 +55,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **D1** | **Python Version** (mitmproxy-compatible) | Phase 1 | Python 3.11.7 (detected on system, fully supported by mitmproxy 10.x/11.x and dependencies) | **Resolved: Python 3.11.7** (mitmproxy 10/11 compatible, all pinned dependencies verified) |
 | **D2** | **Inspection Policy** (decision per `inspection_status` x destination class) | Before Phase 4 completes | Balanced Security Matrix (D2-Balanced): Approved -> ALLOW (WARN on body_too_large/extraction_failed); Restricted -> WARN/ESCALATE; Unknown -> ESCALATE (BLOCK on body_too_large/extraction_failed); Prohibited -> BLOCK. Every status mapped; analysis_unavailable defers to D3. | **Resolved: Balanced Security Matrix (Option 1 confirmed by Owner)** |
 | **D3** | **Failure Policy** for incomplete analysis / API outage | Phase 4 config, used Phase 8/11 | Security test default: Fail-Closed (BLOCK/ESCALATE); configurable in production via `FAILURE_POLICY` (fail-closed vs fail-open). Incomplete agent analysis escalates or defers to conservative failure policy. | **Resolved: Configurable with Test Fail-Closed Default (Option 1 confirmed by Owner)** |
-| **D4** | **Risk Rubric** (0-100 weights, level cutoffs) & WARN/ESCALATE thresholds | Phase 7 (before coding) | Propose: 0–39 LOW, 40–69 MEDIUM (WARN), 70–89 HIGH (ESCALATE), 90–100 CRITICAL (score alone never causes BLOCK; BLOCK requires mandatory policy rule). | **Pending** (To be proposed in Phase 7) |
+| **D4** | **Risk Rubric** (0-100 weights, level cutoffs) & WARN/ESCALATE thresholds | Phase 7 (before coding) | Propose: 0–39 LOW, 40–69 MEDIUM (WARN), 70–89 HIGH (ESCALATE), 90–100 CRITICAL (score alone never causes BLOCK; BLOCK requires mandatory policy rule). | **Resolved: 0–100 Additive Rubric documented in docs/risk_rubric.md (LOW 0–39, MEDIUM 40–69, HIGH 70–89, CRITICAL 90–100; Score alone never causes BLOCK)** |
 | **D5** | **WARN / ESCALATE Enforcement Defaults** | Before Phase 11 coding | Blueprint recommendation: <br>- `WARN`: forward to destination + flag in audit + add `X-ARGUS-Warning` header (`forwarded_with_warning`).<br>- `ESCALATE`: hold / do not forward + return "held for review" response (`escalated`). | **Proposed: Blueprint defaults** (Awaiting Owner confirmation) |
 | **D6** | **Header Names** (Request ID & pseudonymous session) | Phase 2 (ID), Phase 11 (session) | Request ID: `X-ARGUS-Request-ID`; Session ID: `X-ARGUS-Session-ID`. | **Resolved: Request ID is 'X-ARGUS-Request-ID'; Session ID is 'X-ARGUS-Session-ID'** |
 | **D7** | **Retention Period / Deletion Rule** for synthetic test data | Phase 14 | Proposed: Test run database reset endpoint (`/api/test/reset`) enabled only in `ENVIRONMENT=test`; 30-day retention default in non-test mode. | **Pending** (To be resolved in Phase 14) |
@@ -79,6 +79,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | `docs/data_flow.md` | Phase 3 | Created (Phase 3) |
 | `docs/threat_model.md` | Phase 4 | Created (Phase 4) |
 | `docs/policies.md` | Phase 4 (extended Phase 18) | Created (Phase 4) |
+| `docs/risk_rubric.md` | Phase 7 | Created (Phase 7) |
 | `docs/supported_traffic.md` | Phase 12 (extended Phases 13, 19) | Pending Phase 12 |
 | `docs/limitations.md` | Continuous (all phases append) | Created (Phase 1) |
 | `docs/evaluation.md` | Phase 20 | Pending Phase 20 |
