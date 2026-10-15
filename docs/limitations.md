@@ -119,6 +119,24 @@
 - **HTTP/3 (QUIC) Unsupported**: QUIC operates over UDP and is classified honestly as `InspectionStatus.UNSUPPORTED_PROTOCOL`.
 - **HTTPS CONNECT Handshake Invariant**: Ordinary HTTPS CONNECT tunnels expose connection metadata only. CONNECT requests are strictly classified as `InspectionStatus.METADATA_ONLY` and are never described as "inspected" or "safe".
 
+---
+
+## Phase 13 Limitations
+- **Subprocess Text Extraction Only**: Extraction runs in an isolated subprocess (`extractor.py`) with strict CPU, memory, and execution timeouts. Hung or non-responsive parsers are forcibly killed.
+- **No Optical Character Recognition (OCR)**: Scanned or image-only PDF documents containing rasterized images without text layers are marked honestly with zero extracted text (`empty_extracted_text`); no OCR is performed.
+- **Password-Protected & Encrypted Files**: Encrypted or password-protected PDF/DOCX files are marked `InspectionStatus.EXTRACTION_FAILED` with explicit reason codes (`PDF_ENCRYPTED`, `DOCX_ENCRYPTED`).
+- **Archive and Document Format Bounds**: DOCX is parsed as an XML/ZIP archive with strict caps on uncompressed size, entry count, and compression ratio to prevent zip bombs. Other binary formats (e.g., `.xlsx`, `.pptx`, `.zip`, `.tar.gz`) are classified honestly as `InspectionStatus.UNSUPPORTED_CONTENT_TYPE`.
+- **Transient Memory Boundary**: Extracted document text exists strictly in-memory during content inspection and is never written to disk, persistent logs, or audit records.
+
+---
+
+## Phase 14 Limitations
+- **Zero Raw Content or Secret Invariant**: Raw inspectable payloads, unmasked evidence, and sensitive credentials (`Authorization`, `Cookie`, `X-ARGUS-API-Key`, `X-ARGUS-Admin-Key`) are strictly excluded from all database tables (`events`, `agent_runs`, `findings`, `policy_decisions`, `enforcement_results`), query responses, and error traces.
+- **Allowlisted Query Sorting**: Dynamic sorting on `GET /api/v1/events` is restricted to five safe fields (`timestamp_utc`, `event_id`, `correlation_id`, `policy_decision`, `enforcement_status`). Arbitrary column sorting is refused with HTTP 422 to protect against SQL injection and denial-of-service query patterns.
+- **Test Mode Database Portability**: In test environments (`ARGUS_ENVIRONMENT=test`), database connections default to zero-dependency SQLite (`sqlite:///./data/test_audit.db`) with foreign key enforcement pragmas enabled. This preserves 100% offline and container-free testing. Production and development environments utilize PostgreSQL 16 via `docker-compose.yml`.
+- **Retention Purge Execution**: Retention cleanup (Owner Decision D7) operates via administrative invocation (`POST /api/v1/admin/purge` or `purge_expired_records(days=30)`). Continuous background cleanup cron daemons are deferred.
+- **No Dashboard UI Yet**: The React/TypeScript/Vite administrative dashboard is deferred to Phase 17. Phase 14 provides the complete data tier, migrations, persistence models, and authenticated REST query API.
+
 
 
 

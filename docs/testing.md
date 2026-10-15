@@ -307,18 +307,66 @@ ruff format .
 
 ---
 
+### S. Document Text Extraction & Multipart Handling (`tests/unit/test_document_inspection.py` & `tests/integration/test_document_proxy_e2e.py`)
+- Unit tests for isolated subprocess extraction of synthetic PDF and DOCX attachments.
+- Multipart/form-data boundary parsing and part limit enforcement.
+- Magic byte classification vs file extension mismatches.
+- DOCX zip bomb ratio, uncompressed size, and entry count limits.
+- Detection of encrypted/scanned documents without OCR.
+- Live proxy forwarding of safe documents, blocking of prohibited documents, and verification of destination absence.
+
+### T. Audit Database Models & Migrations (`tests/unit/test_audit_db_models.py`)
+- `test_audit_database_models_schema_and_indexes`: Verifies 7 table definitions (`events`, `agent_runs`, `findings`, `policy_decisions`, `enforcement_results`, `policy_versions`, `destination_categories`) and explicit indexes on `event_id`, `correlation_id`, `timestamp_utc`, `policy_decision`, and `enforcement_status`.
+- `test_tripartite_status_separation_in_database`: Verifies `policy_decision`, `inspection_status`, and `enforcement_status` reside in distinct columns and tables.
+- `test_zero_raw_payload_in_database_models`: Asserts inspectable body text and credentials are absent from models, columns, and representations.
+- `test_utc_timestamp_storage`: Verifies timestamps are stored in UTC.
+- `test_alembic_migrations_repeatable_upgrade_downgrade`: Executes full Alembic migration cycle (`upgrade head` -> `downgrade -1` -> `upgrade head`) asserting repeatability.
+
+### U. Audit Repository & Retention Purge (`tests/unit/test_audit_repository.py`)
+- `test_repository_record_event_and_query_by_id`: Verifies transactional insertion and relational eager loading.
+- `test_repository_list_events_filtering_and_pagination`: Verifies filtering by decision, host, inspection status, date ranges, and pagination bounds.
+- `test_repository_sorting_and_sql_injection_defense`: Asserts sorting is allowlisted and attempts to inject arbitrary SQL sort expressions raise `ValueError`.
+- `test_repository_retention_purge_expired_records`: Asserts D7 purge utility deletes expired events with cascade while preserving recent events.
+- `test_repository_reset_database_in_test_mode`: Verifies complete database cleanup via reset utility in test mode.
+
+### V. Audit Service, Visible Write Failures & Legacy Import (`tests/unit/test_audit_service_and_failures.py`)
+- `test_audit_service_record_event_success`: Verifies complete normalized event and decision persistence.
+- `test_audit_service_record_enforcement_outcome`: Verifies proxy enforcement result persistence linked by correlation ID.
+- `test_audit_service_write_failure_visible_and_fallback_logged`: Simulates database outage; verifies failure is flagged in state and emergency-logged to `data/emergency_audit_fallback.jsonl` (Owner Decision D8).
+- `test_audit_service_import_legacy_jsonl_log`: Verifies migration of Phase 11 JSONL records into relational tables without data corruption.
+
+### W. Event Query API & Authentication (`tests/integration/test_event_query_api.py`)
+- `test_event_query_api_requires_admin_auth`: Verifies endpoints reject missing or invalid `X-ARGUS-Admin-Key` with HTTP 401 (Owner Decision D9).
+- `test_event_query_api_pagination_and_filtering`: Verifies paginated listing and filtering across tripartite statuses.
+- `test_event_detail_query_linked_evidence_consistency`: Asserts full event detail includes linked agent runs, findings, and decision.
+- `test_admin_reset_endpoint_respects_environment`: Verifies `POST /api/v1/admin/reset` succeeds in test mode and returns HTTP 403 in production.
+- `test_admin_purge_endpoint_retention`: Verifies `POST /api/v1/admin/purge` deletes expired records cleanly.
+
+### X. Audit Persistence Across Restart (`tests/integration/test_audit_persistence_restart.py`)
+- `test_events_survive_engine_restart_and_reconnection`: Persists events, disposes engine and session pools, recreates connection from disk, and proves 100% data fidelity.
+
+### Y. 5-Way Linked Correlation Live E2E (`tests/integration/test_5way_correlation_e2e.py`)
+- `test_5way_correlation_chain_e2e`: Sends live synthetic traffic through proxy adapter; asserts exact matching Request ID across:
+  1. Proxy gateway lifecycle log (`seen_request_ids`)
+  2. Analysis API response (`AnalysisResponse.correlation_id`)
+  3. Proxy enforcement result (`EnforcementResult.correlation_id`)
+  4. Destination simulator receipt (`IndependentReceipt.request_id`)
+  5. Audit database record (`EventModel.correlation_id`, `PolicyDecisionModel`, `EnforcementResultModel`)
+
+---
+
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 12 | Notes |
+| Command / Capability | Status in Phase 14 | Notes |
 |---|---|---|
-| `pytest -v` (Full test suite) | **Executed & Passing** (242/242) | 194 unit tests + 48 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, live API e2e pipeline, mitmproxy adapter enforcement, safe decompression, and all 8 tripartite inspection statuses with positive control absence proofs. |
+| `pytest -v` (Full test suite) | **Executed & Passing** (293/293) | 215 unit tests + 78 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, live API e2e pipeline, mitmproxy adapter enforcement, safe decompression, PDF/DOCX inspection, and PostgreSQL/SQLite audit database with 5-way linked correlation. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
-| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all 66 files. |
-| `pyrefly check` (Type checker) | **Executed & Passing** (0 errors) | Meta's Pyrefly static type checker validation. |
-| Proxy enforcement commands | **Executed & Passing** (46 tests) | Real proxy enforcement (ALLOW/BLOCK/WARN/ESCALATE), fail-closed/open outage handling, body capping, bomb defense, positive control absence checks, and JSONL enforcement logging. |
-| `python scripts/run_proxy.py` | **Available** | Runs standalone mitmproxy gateway on `127.0.0.1:8080` with analysis enforcement enabled by default. |
+| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all project files. |
+| Alembic migrations | **Executed & Passing** | Upgrade/downgrade repeatable cycle verified in `test_alembic_migrations_repeatable_upgrade_downgrade`. |
+| 5-way correlation | **Executed & Passing** | Proven across proxy log, analysis response, enforcement result, destination receipt, and audit database. |
+| `docker compose up -d postgres` | **Available** | Starts local PostgreSQL 16 container on port 5432 per `docker-compose.yml`. |
+| `python scripts/run_proxy.py` | **Available** | Runs standalone mitmproxy gateway on `127.0.0.1:8080` with analysis and audit logging. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
-| `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
-| `psql` / database migrations | **Untested (Deferred)** | PostgreSQL audit database implementation begins in Phase 14. |
+| `python scripts/run_api.py` | **Available** | Runs standalone Analysis API & Event Query service on `127.0.0.1:8000`. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
 
 

@@ -68,9 +68,16 @@ class EnforcementLogEntry(BaseModel):
 class EnforcementLogger:
     """Thread-safe append-only JSONL log writer and reader for proxy enforcement events."""
 
-    def __init__(self, log_path: str | Path = "data/enforcement.jsonl") -> None:
+    def __init__(
+        self,
+        log_path: str | Path = "data/enforcement.jsonl",
+        audit_service: Any | None = None,
+        sync_to_db: bool = True,
+    ) -> None:
         self.log_path = Path(log_path)
         self._lock = threading.Lock()
+        self.audit_service = audit_service
+        self.sync_to_db = sync_to_db
         self._ensure_parent_dir()
 
     def _ensure_parent_dir(self) -> None:
@@ -79,7 +86,7 @@ class EnforcementLogger:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
     def log(self, entry: EnforcementLogEntry) -> None:
-        """Append a sanitized enforcement entry to the JSONL log file.
+        """Append a sanitized enforcement entry to the JSONL log file and sync to audit DB.
 
         Guarantees request_id / correlation_id is present on every entry.
         """
@@ -102,6 +109,17 @@ class EnforcementLogger:
             entry.enforcement_status.value,
             entry.enforcement_action,
         )
+
+        if self.sync_to_db:
+            try:
+                svc = self.audit_service
+                if svc is None:
+                    from argus_ai.db.audit_service import AuditService
+
+                    svc = AuditService()
+                svc.record_enforcement(entry)
+            except Exception as err:
+                logger.error("Failed to sync enforcement to audit DB: %s", err)
 
     def read_all(self) -> list[dict[str, Any]]:
         """Read and parse all entries from the JSONL log file."""

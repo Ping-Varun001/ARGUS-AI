@@ -4,11 +4,15 @@ Loads settings from environment variables prefixed with ARGUS_ or an optional lo
 Protects secrets using Pydantic SecretStr to prevent accidental leakage in repr or logs.
 """
 
+import os
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+API_KEY_HEADER = "X-ARGUS-API-Key"
+ADMIN_KEY_HEADER = "X-ARGUS-Admin-Key"
 
 
 class Settings(BaseSettings):
@@ -89,6 +93,33 @@ class Settings(BaseSettings):
     enforcement_log_path: str = Field(
         default="data/enforcement.jsonl",
         description="Path to append-only JSONL enforcement log.",
+    )
+    emergency_audit_fallback_path: str = Field(
+        default="data/emergency_audit_fallback.jsonl",
+        description="Path to emergency fallback JSONL log when DB writes fail (D8).",
+    )
+    database_url: str = Field(
+        default="postgresql://argus:argus_secure_dev_pass@localhost:5432/argus_audit",
+        description="SQLAlchemy database connection URL.",
+    )
+    db_pool_size: int = Field(
+        default=5,
+        ge=1,
+        description="Database connection pool size.",
+    )
+    db_max_overflow: int = Field(
+        default=10,
+        ge=0,
+        description="Database connection pool max overflow.",
+    )
+    db_retention_days: int = Field(
+        default=30,
+        ge=1,
+        description="Audit log retention period in days (D7).",
+    )
+    audit_db_enabled: bool = Field(
+        default=True,
+        description="Enable database audit logging.",
     )
 
     # Header Names (Standardized)
@@ -187,14 +218,25 @@ class Settings(BaseSettings):
             raise ValueError(f"max_agent_findings must be positive, got {v}")
         return v
 
-    @field_validator("api_key")
+    @field_validator("api_key", "admin_api_key")
     @classmethod
     def validate_api_key(cls, v: SecretStr, info) -> SecretStr:
         """Ensure non-empty secret with minimum length in production/test modes."""
         secret_value = v.get_secret_value()
         if not secret_value or len(secret_value.strip()) == 0:
-            raise ValueError("api_key cannot be empty")
+            raise ValueError(f"{info.field_name} cannot be empty")
         return v
+
+    @model_validator(mode="after")
+    def apply_test_database_default(self) -> "Settings":
+        """In test environment, default to SQLite database for offline zero-dependency test runs."""
+        if (
+            self.environment == "test"
+            and "localhost:5432" in self.database_url
+            and "ARGUS_DATABASE_URL" not in os.environ
+        ):
+            self.database_url = "sqlite:///./data/test_audit.db"
+        return self
 
 
 @lru_cache

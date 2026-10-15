@@ -265,3 +265,45 @@ When analysis is unavailable (outages, timeouts, schema mismatch, auth failure):
 - Writes immutable operational audit entries to `data/enforcement.jsonl` prior to the introduction of the PostgreSQL database in Phase 14.
 - Every entry contains the unique request correlation ID, separate `policy_decision` and `enforcement_status` fields, action description, response status, failure policy flags, and rule IDs.
 - Transient-content privacy guarantee: Raw inspectable content and sensitive headers are strictly excluded.
+
+---
+
+## 9. Audit Database and Event Query API (Phase 14)
+
+### 9.1 Relational Audit Data Model (`src/argus_ai/db/models.py`)
+- **Seven Tables (per Blueprint)**:
+  1. `events`: Root event metadata, method, host, port, path, status codes, and tripartite `inspection_status`.
+  2. `agent_runs`: Per-agent execution metadata, status (`SUCCESS`, `SKIPPED`, `FAILED`), execution latency (ms), and reason codes.
+  3. `findings`: Schema-validated findings with category, rule ID, detector, confidence, and sanitized masked evidence (zero raw content).
+  4. `policy_decisions`: Authoritative decision (`policy_decision`), composite risk score (0–100), risk tier, grounding explanation, matched rule IDs.
+  5. `enforcement_results`: Final proxy gateway action (`enforcement_status`), action description, failure policy flags.
+  6. `policy_versions`: Immutable policy version tracking, description, and active status.
+  7. `destination_categories`: Host-to-category lookup and destination trust classification.
+- **Strict UTC Timestamps**: All timestamps stored with UTC timezone semantics (`timestamp_utc`).
+- **Explicit High-Performance Indexes**: Indexes created on `event_id`, `correlation_id`, `timestamp_utc`, `policy_decision`, and `enforcement_status` for sub-second audit queries.
+- **Tripartite Status Separation**: `policy_decision`, `inspection_status`, and `enforcement_status` reside in separate, dedicated columns across `events`, `policy_decisions`, and `enforcement_results`.
+- **Zero Raw Content Invariant**: Payloads, raw text, and sensitive credentials (`Authorization`, `Cookie`, `X-ARGUS-API-Key`, `X-ARGUS-Admin-Key`) are strictly excluded from all tables and database mappings.
+
+### 9.2 Migrations and Storage Isolation
+- **SQLAlchemy 2.x**: Declarative models using 2.0 `Mapped` and `mapped_column` type annotations.
+- **Repeatable Alembic Migrations**: Version-controlled migrations in `migrations/versions/` support full lifecycle (`upgrade head`, `downgrade -1`, `upgrade head`).
+- **PostgreSQL 16 via Docker Compose**: Standalone PostgreSQL 16 container defined in `docker-compose.yml` bound to port 5432 with health check probe.
+- **Test Mode Portability**: In test environments (`ARGUS_ENVIRONMENT=test`), defaults to zero-dependency SQLite database (`sqlite:///./data/test_audit.db`) with foreign key enforcement pragmas, enabling fast, isolated test execution without Docker dependencies.
+
+### 9.3 Audit Service and Write Failure Policy (Owner Decisions D7 & D8)
+- **Visible Failure with Emergency Fallback (D8)**: Audit database write failures are logged as critical errors, tracked in application state (`last_audit_write_failed=True`), and immediately appended to an emergency local fallback log (`data/emergency_audit_fallback.jsonl`). Failures are never silently swallowed.
+- **Retention & Safe Test Reset (D7)**:
+  - Controlled database reset endpoint (`POST /api/v1/admin/reset`) enabled exclusively when `ARGUS_ENVIRONMENT=test`.
+  - Retention purge utility (`purge_expired_records(days=30)`) purges records older than the retention threshold with cascading foreign key deletes.
+- **Legacy Log Import**: Seamlessly migrates Phase 11 JSONL records into PostgreSQL tables without loss of correlation IDs or evidence consistency.
+
+### 9.4 Event Query API and Administrative Security (Owner Decision D9)
+- **Dedicated Admin Authentication (D9)**: Administrative and query endpoints require the dedicated `X-ARGUS-Admin-Key` header (`ARGUS_ADMIN_KEY`), separated from the proxy internal API key (`X-ARGUS-API-Key`).
+- **SQL Injection Defense**: Queries use parameterized SQLAlchemy statements with strict sorting allowlists (`timestamp_utc`, `event_id`, `correlation_id`, `policy_decision`, `enforcement_status`).
+- **Pagination & Bounded Responses**: Default limit 50, maximum cap 200 items per page with total count calculation.
+- **Endpoints**:
+  - `GET /api/v1/events`: Paginated search with filtering by decision, inspection status, enforcement status, destination host, and date range.
+  - `GET /api/v1/events/{event_id}`: Full event inspection with linked agent runs, findings, decision record, and enforcement result.
+  - `POST /api/v1/admin/reset`: Test-mode data reset.
+  - `POST /api/v1/admin/purge`: Retention policy execution.
+  - `POST /api/v1/admin/import-enforcement-log`: Phase 11 JSONL migration utility.

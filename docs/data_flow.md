@@ -134,7 +134,29 @@ A foundational invariant of ARGUS AI is the **strict transient lifecycle** of in
 - If decision is `WARN`: proxy forwards with `X-ARGUS-Warning` header.
 - The proxy records the actual `EnforcementResult`.
 
-### Step 6: Independent Verification and Persistence
-- **Controlled Destination**: Receives forwarded requests and stores receipt metadata (SHA256 hash and size) in its independent store.
-- **Audit Persistence**: `StoredEventRecord`, findings, and `EnforcementResult` are written to PostgreSQL.
-- **Absence Verification**: Test harness queries destination simulator using the positive-control helper to prove blocked requests never arrived.
+### Step 6: Independent Verification, Audit Persistence, and 5-Way Correlation
+- **Controlled Destination Verification**:
+  - For `ALLOW` and `WARN` traffic: The destination simulator receives the forwarded request, parses `X-ARGUS-Request-ID`, and records receipt metadata (SHA256 hash and byte size) in its independent store.
+  - For `BLOCK` and `ESCALATE` traffic: The destination receipt log confirms absence; verified via the positive-control reachability helper (`verify_absence_with_positive_control`).
+- **Relational Audit Persistence (`AuditService`)**:
+  - `StoredEventRecord`, `PolicyDecisionRecord`, `AgentRunRecord`, `FindingRecord`, and `EnforcementRecord` are persisted transactionally to PostgreSQL.
+  - Separate database columns store the tripartite status dimensions (`policy_decision`, `inspection_status`, `enforcement_status`).
+  - Zero raw inspectable content or sensitive authorization headers are stored.
+- **Audit Write Failure Handling (D8)**:
+  - If the database write fails (e.g. database offline, connection timeout), the failure is flagged in application state (`last_audit_write_failed=True`), logged as a critical alert, and emergency-logged to `data/emergency_audit_fallback.jsonl`. It is never silently swallowed.
+- **5-Way Linked Evidence Correlation Chain**:
+  Every end-to-end transaction maintains a verifiable chain of evidence linked by the immutable Request/Correlation ID (`X-ARGUS-Request-ID`):
+  1. **Proxy Gateway Log**: Interception lifecycle events recorded with correlation ID.
+  2. **Analysis Result**: Schema-validated response (`AnalysisResponse`) with evaluated rules and decision.
+  3. **Enforcement Record**: Gateway network action record (`EnforcementResult`) with status code and action taken.
+  4. **Destination Simulator Receipt**: Independent destination proof of arrival (or positive-control verified absence).
+  5. **Audit Database Row**: Queryable database records across `events`, `policy_decisions`, and `enforcement_results`.
+
+### Step 7: Administrative Event Query & Audit Access (Phase 14)
+- **Authentication (D9)**: The administrative client requests audit records via `GET /api/v1/events` or `GET /api/v1/events/{event_id}`, authenticating with `X-ARGUS-Admin-Key`.
+- **Query Validation & Injection Defense**:
+  - Filters (`decision`, `inspection_status`, `enforcement_status`, `destination_host`, `start_time`, `end_time`) and pagination (`page`, `page_size` max 200) are schema-validated.
+  - Sort fields are restricted to a strict allowlist to guarantee SQL injection safety.
+- **Auditable Event Delivery**:
+  - Summary views provide metadata, timing, and separate tripartite statuses.
+  - Detail views provide full linked agent runs, sanitized findings with masked evidence, and decision explanations.
