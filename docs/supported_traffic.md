@@ -13,7 +13,7 @@ ARGUS AI enforces strict classification across HTTP methods, URI schemes, destin
 | **HTTP Methods** | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS` | `CONNECT` (handshake tunnel metadata only) | Malformed / unrecognized verb strings |
 | **URI Schemes** | `http://`, `https://` (decrypted via mitmproxy CA) | `https://` CONNECT tunnel (unintercepted TLS metadata) | `quic://`, `ftp://`, `ws://`, `wss://` (`unsupported_protocol`) |
 | **HTTP Protocols** | HTTP/1.0, HTTP/1.1, HTTP/2 (with standard framing) | HTTP/1.1 chunked streaming, Server-Sent Events (`text/event-stream`) | HTTP/3 / QUIC, raw TCP/UDP, WebSockets (`unsupported_protocol`) |
-| **Content Types** | `application/json`, `application/x-www-form-urlencoded`, `text/plain`, `text/html`, `text/xml`, `text/csv` | `application/octet-stream`, `image/*`, `audio/*`, `video/*`, `application/pdf`, `application/vnd.openxmlformats-*` (`unsupported_content_type`) | Binary executables, raw unknown byte streams |
+| **Content Types** | `application/json`, `application/x-www-form-urlencoded`, `text/*`, `multipart/form-data`, `application/pdf` (magic bytes `%PDF-`), `application/vnd.openxmlformats-officedocument.wordprocessingml.document` (DOCX magic bytes) | `application/octet-stream` (inspected if PDF/DOCX magic bytes; else `unsupported_content_type`), image-only scanned PDFs (`unsupported_content_type`), encrypted PDFs (`extraction_failed`), malformed PDFs (`extraction_failed`), DOCX zip bombs (`body_too_large`) | Binary executables, raw unknown byte streams |
 | **Content Encodings** | `identity`, `gzip`, `deflate`, `zlib` | N/A | `br` (Brotli), `zstd`, `compress` (`unsupported_content_type`) |
 | **Destination Classes** | `APPROVED`, `RESTRICTED`, `UNKNOWN`, `PROHIBITED` | Unrecognized destinations resolve to `UNKNOWN` (never fake safe) | Conflicting / overlapping destinations in policy |
 
@@ -21,13 +21,19 @@ ARGUS AI enforces strict classification across HTTP methods, URI schemes, destin
 
 ## 2. Documented Hard Limits and Budgets
 
-All inspection and decompression operations operate under strict, deterministic bounds to prevent Denial of Service (DoS) attacks, memory exhaustion, and regex/decompression bomb exploits.
+All inspection, decompression, and document parsing operations operate under strict, deterministic bounds to prevent Denial of Service (DoS) attacks, memory exhaustion, and regex/decompression bomb exploits.
 
 | Parameter | Default Value | Configuration Key | Enforcement Point & Consequence |
 | :--- | :--- | :--- | :--- |
 | **Max Request Body Size** | `1,048,576` bytes (1 MB) | `max_request_body_bytes` | Payload > limit marked `body_too_large`; inspectable content dropped; evaluated under D2. |
 | **Max Decompressed Body Size** | `1,048,576` bytes (1 MB) | `max_decompressed_bytes` | Decompression aborted via chunked stream monitoring; marked `body_too_large`. |
-| **Max Decompression Ratio** | `20.0` (expansion cap) | `max_decompression_ratio` | Prevents zip/gzip bombs (e.g. 500 bytes expanding to 100 MB); marked `body_too_large`. |
+| **Max Decompression Ratio** | `20.0` (expansion cap) | `max_decompression_ratio` | Prevents gzip stream bombs (e.g. 500 bytes expanding to 100 MB); marked `body_too_large`. |
+| **Max PDF Page Count** | `100` pages | `max_pdf_pages` | Subprocess checks `len(doc) > max_pages`; marked `body_too_large`. |
+| **Max DOCX ZIP Entries** | `500` entries | `max_docx_entries` | Pre-flight ZIP check `len(infolist) > max_entries`; marked `body_too_large`. |
+| **Max DOCX Expansion Ratio** | `50.0` (expansion cap) | `max_docx_decompression_ratio` | Pre-flight ZIP check uncompressed / archive size; marked `body_too_large`. |
+| **Max Extracted Text Size** | `1,048,576` bytes (1 MB) | `max_extracted_text_bytes` | Cumulative document text safely truncated at cap; limitation recorded. |
+| **Document Extraction Timeout**| `3.0` seconds | `document_extraction_timeout_seconds` | Isolated subprocess forcibly killed on timeout; marked `extraction_failed`. |
+| **Max Multipart Parts** | `10` parts | `max_multipart_parts` | Parts exceeding cap trigger `body_too_large`; nested depth capped at 2. |
 | **Analysis Request Timeout** | `5.0` seconds | `analysis_timeout_seconds` | Proxy fails per `failure_policy` (`fail_closed` -> 503, `fail_open` -> 200). |
 | **Per-Agent Processing Budget** | `2.0` seconds | `agent_timeout_seconds` | Orchestrator terminates agent via thread/process isolation; status `timed_out`. |
 | **Total Pipeline Budget** | `4.0` seconds | `pipeline_budget_seconds` | Total orchestration deadline; uncompleted agents marked `skipped`/`timed_out`. |
@@ -60,7 +66,41 @@ Iterate 16 KB Chunks via zlib.decompressobj
 
 ---
 
-## 4. The 8 Tripartite Inspection Statuses
+## 4. Document Inspection Architecture (Phase 13: PDF & DOCX)
+
+ARGUS AI integrates PyMuPDF and python-docx with **subprocess isolation** and **strict container defense**:
+
+1. **Subprocess Worker Isolation**:
+   - Parsers for complex document formats (PDF, DOCX) run inside dedicated, isolated Python child processes (`argus_ai.documents.worker`).
+   - A thread cannot forcibly terminate C-extension libraries (MuPDF, libxml2) during hung parsing or memory exhaustion. Process termination (`proc.kill()`) guarantees strict enforcement of `document_extraction_timeout_seconds`.
+2. **Magic Byte Authentication**:
+   - File types are identified strictly via magic bytes:
+     - PDF: `%PDF-` prefix.
+     - DOCX: `PK\x03\x04` container with `[Content_Types].xml` and `word/` members.
+   - Declared `Content-Type` headers or file extensions that contradict magic bytes trigger `unsupported_content_type` with limitation `magic_byte_mismatch`.
+3. **DOCX ZIP Container Defense (Zip Bomb Protection)**:
+   - Before parsing XML, the ZIP archive is inspected in pre-flight:
+     - Maximum member entries capped by `max_docx_entries` (500).
+     - Maximum total uncompressed size capped by `max_decompressed_bytes` (1 MB / 10 MB).
+     - Maximum expansion ratio capped by `max_docx_decompression_ratio` (50.0).
+     - Encrypted archive flags trigger `extraction_failed` with `encrypted_document`.
+4. **Complete Text Extraction Surface**:
+   - DOCX: Paragraphs (assembles XML runs), table cells (both spaced and joined tokens for cross-cell split markers), headers, footers, and core properties.
+   - PDF: Page text, cross-page boundary tokens (for split markers across pages), and document metadata (Title, Author, Subject, Keywords).
+   - Filenames: Extracted from `Content-Disposition` or URL path and prepended as `[Filename: ...]`.
+5. **Honest Limitations & Zero OCR**:
+   - Scanned / image-only PDFs with no text layer are marked `unsupported_content_type` (`scanned_image_only_no_ocr`). No OCR is attempted.
+   - Encrypted / password-protected documents are marked `extraction_failed` (`encrypted_document`).
+   - Malformed / corrupted documents are marked `extraction_failed` (`malformed_document`).
+   - Empty documents (0 bytes or 0 pages) are marked `metadata_only` (`empty_document`).
+6. **Transient-Only Privacy Invariant**:
+   - Temporary document files created for subprocess input are deleted in `finally:` blocks.
+   - Extracted text is held in-memory transiently for Content Inspection Agent evaluation.
+   - Extracted text is never written to persistent logs, JSONL audit rows, error messages, or `__repr__`.
+
+---
+
+## 5. The 8 Tripartite Inspection Statuses
 
 ARGUS AI maintains an immutable separation between **Policy Decision**, **Inspection Status**, and **Enforcement Status**. Uninspected traffic is never classified as "inspected" or "clean".
 
@@ -84,19 +124,19 @@ ARGUS AI maintains an immutable separation between **Policy Decision**, **Inspec
 ### Detailed Status Definitions
 
 1. **`inspected`**:
-   - **Condition**: Request method, headers, and body are supported; text content was extracted or decompressed cleanly within size limits.
+   - **Condition**: Request method, headers, and body are supported; text content was extracted from plain text, decompressed gzip/deflate, or extracted from PDF/DOCX cleanly within limits.
    - **Inspectable Content**: Clean UTF-8 text representation passed in-memory to Content Inspection Agent.
 2. **`metadata_only`**:
-   - **Condition**: Body is empty (`content_length == 0` or missing) OR request is an HTTPS `CONNECT` handshake tunnel.
+   - **Condition**: Body is empty (`content_length == 0` or missing), document is empty (0 bytes / 0 pages), OR request is an HTTPS `CONNECT` handshake tunnel.
    - **Inspectable Content**: Strictly `None`. Never claimed as inspected or clean.
 3. **`unsupported_content_type`**:
-   - **Condition**: Content-Type is non-text (e.g. `image/png`, `application/pdf`, `audio/*`) or Content-Encoding uses an unsupported algorithm (`br`, `zstd`).
-   - **Inspectable Content**: Strictly `None`. Document parsing is handled in Phase 13.
+   - **Condition**: Content-Type is non-text (e.g. `image/png`, `audio/*`), scanned/image-only PDF with no text layer, magic byte mismatch, or Content-Encoding uses an unsupported algorithm (`br`, `zstd`).
+   - **Inspectable Content**: Strictly `None`.
 4. **`unsupported_protocol`**:
    - **Condition**: Protocol or transport cannot be inspected (e.g., HTTP/3 QUIC, WebSocket upgrade, Server-Sent Events, raw streaming).
    - **Inspectable Content**: Strictly `None`.
 5. **`body_too_large`**:
-   - **Condition**: Raw body size exceeds `max_request_body_bytes`, decompressed stream exceeds `max_decompressed_bytes`, or decompression expansion ratio exceeds `max_decompression_ratio`.
+   - **Condition**: Raw body size exceeds `max_request_body_bytes`, decompressed stream exceeds `max_decompressed_bytes`, DOCX entry count exceeds `max_docx_entries`, or expansion ratio exceeds ratio caps.
    - **Inspectable Content**: Strictly `None`. Unbuffered body is dropped from memory inspection.
 6. **`extraction_failed`**:
    - **Condition**: Decompression encountered corrupted/truncated streams (`zlib.error`), declared text contains invalid UTF-8 bytes, or Content-Length framing mismatches raw stream length.

@@ -18,7 +18,10 @@ Guarantees:
 4. Sensitive headers (Authorization, Cookie, API keys) are strictly redacted from metadata.
 """
 
+import email
+import email.policy
 import logging
+import re
 import uuid
 import zlib
 from typing import Any
@@ -28,6 +31,7 @@ from mitmproxy import http
 from argus_ai.config import Settings
 from argus_ai.core.decisions import InspectionStatus
 from argus_ai.core.normalized_event import NormalizedEvent
+from argus_ai.documents import DocumentType, detect_document_type, extract_document
 
 logger = logging.getLogger("argus_ai.proxy.normalizer")
 
@@ -168,6 +172,144 @@ def decompress_payload(
     except (zlib.error, Exception) as exc:
         logger.debug("Decompression failed for encoding %s: %s", enc, exc)
         return None, InspectionStatus.EXTRACTION_FAILED
+
+
+def parse_multipart_payload(
+    raw_content: bytes,
+    content_type_header: str,
+    settings: Settings,
+) -> tuple[str | None, InspectionStatus, list[str]]:
+    """Parse multipart/form-data payload with part count, size, and nesting limits.
+
+    Extracts text from form fields and inspects documents (PDF/DOCX) via isolated subprocess.
+    Returns:
+        tuple of (inspectable_content, inspection_status, limitations)
+    """
+    header_bytes = (
+        b"Content-Type: " + content_type_header.encode("latin-1", errors="replace") + b"\r\n\r\n"
+    )
+    full_msg_bytes = header_bytes + raw_content
+
+    try:
+        msg = email.message_from_bytes(full_msg_bytes, policy=email.policy.HTTP)
+    except Exception as exc:
+        logger.debug("Failed to parse multipart MIME message: %s", exc)
+        return None, InspectionStatus.EXTRACTION_FAILED, ["malformed_multipart_framing"]
+
+    if not msg.is_multipart():
+        return None, InspectionStatus.EXTRACTION_FAILED, ["not_a_multipart_message"]
+
+    max_parts = settings.max_multipart_parts
+    all_leaf_parts = []
+    queue = [(p, 1) for p in msg.iter_parts()]
+
+    while queue:
+        part, depth = queue.pop(0)
+        if len(all_leaf_parts) >= max_parts:
+            logger.warning(
+                "Multipart parts count exceeds limit %d; marked body_too_large.", max_parts
+            )
+            return (
+                None,
+                InspectionStatus.BODY_TOO_LARGE,
+                [f"multipart_part_limit_exceeded (cap={max_parts})"],
+            )
+
+        if part.is_multipart():
+            if depth >= 2:
+                logger.warning("Multipart nesting depth exceeds limit 2; marked body_too_large.")
+                return None, InspectionStatus.BODY_TOO_LARGE, ["multipart_nesting_depth_exceeded"]
+            for subpart in part.iter_parts():
+                queue.append((subpart, depth + 1))
+        else:
+            all_leaf_parts.append(part)
+
+    if not all_leaf_parts:
+        return None, InspectionStatus.METADATA_ONLY, ["empty_multipart_body"]
+
+    part_statuses: list[InspectionStatus] = []
+    part_limitations: list[str] = []
+    extracted_sections: list[str] = []
+
+    for idx, part in enumerate(all_leaf_parts):
+        filename = part.get_filename()
+        part_declared_type = (part.get_content_type() or "").lower().strip()
+        field_name = part.get_param("name", header="content-disposition")
+        payload_bytes = part.get_payload(decode=True) or b""
+
+        if len(payload_bytes) > settings.max_request_body_bytes:
+            part_statuses.append(InspectionStatus.BODY_TOO_LARGE)
+            part_limitations.append(f"part_{idx + 1}_size_exceeded")
+            continue
+
+        if len(payload_bytes) == 0:
+            part_statuses.append(InspectionStatus.METADATA_ONLY)
+            continue
+
+        magic_type = detect_document_type(payload_bytes)
+        is_doc_mime = part_declared_type in (
+            "application/pdf",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/docx",
+            "application/msword",
+        )
+        is_doc_ext = bool(filename and filename.lower().endswith((".pdf", ".docx")))
+
+        if magic_type in (DocumentType.PDF, DocumentType.DOCX) or is_doc_mime or is_doc_ext:
+            doc_result = extract_document(
+                payload_bytes,
+                filename=filename,
+                declared_type=part_declared_type,
+                settings=settings,
+            )
+            part_statuses.append(doc_result.status)
+            part_limitations.extend(doc_result.limitations)
+            if doc_result.text:
+                extracted_sections.append(
+                    f"--- Part {idx + 1} [File: {filename or 'unnamed'}] ---\n" + doc_result.text
+                )
+        elif (
+            part.get_content_maintype() == "text"
+            or any(sub in part_declared_type for sub in TEXT_CONTENT_TYPE_SUBSTRINGS)
+            or not filename
+        ):
+            try:
+                text_val = payload_bytes.decode("utf-8")
+                part_statuses.append(InspectionStatus.INSPECTED)
+                extracted_sections.append(
+                    f"--- Part {idx + 1} [Field: {field_name or 'unnamed'}] ---\n" + text_val
+                )
+            except UnicodeDecodeError:
+                part_statuses.append(InspectionStatus.EXTRACTION_FAILED)
+                part_limitations.append(f"part_{idx + 1}_text_decode_failed")
+        else:
+            part_statuses.append(InspectionStatus.UNSUPPORTED_CONTENT_TYPE)
+            part_limitations.append(f"part_{idx + 1}_unsupported_type_{part_declared_type}")
+
+    if InspectionStatus.BODY_TOO_LARGE in part_statuses:
+        agg_status = InspectionStatus.BODY_TOO_LARGE
+    elif InspectionStatus.EXTRACTION_FAILED in part_statuses:
+        agg_status = InspectionStatus.EXTRACTION_FAILED
+    elif InspectionStatus.UNSUPPORTED_CONTENT_TYPE in part_statuses:
+        agg_status = InspectionStatus.UNSUPPORTED_CONTENT_TYPE
+    elif all(s == InspectionStatus.METADATA_ONLY for s in part_statuses):
+        agg_status = InspectionStatus.METADATA_ONLY
+    else:
+        agg_status = InspectionStatus.INSPECTED
+
+    combined_text = None
+    if extracted_sections and agg_status == InspectionStatus.INSPECTED:
+        combined_text = "\n\n".join(extracted_sections)
+        encoded = combined_text.encode("utf-8")
+        if len(encoded) > settings.max_extracted_text_bytes:
+            combined_text = encoded[: settings.max_extracted_text_bytes].decode(
+                "utf-8", errors="ignore"
+            )
+            part_limitations.append(
+                f"multipart_text_truncated (cap={settings.max_extracted_text_bytes})"
+            )
+
+    return combined_text, agg_status, part_limitations
 
 
 def normalize_flow(flow: http.HTTPFlow, settings: Settings) -> NormalizedEvent:
@@ -333,22 +475,73 @@ def normalize_flow(flow: http.HTTPFlow, settings: Settings) -> NormalizedEvent:
             else:
                 inspectable_bytes = decomp_bytes or b""
 
-                # Case 9: Content Type & Text Inspection
-                is_text = any(sub in mime_type for sub in TEXT_CONTENT_TYPE_SUBSTRINGS)
-                if is_text:
-                    try:
-                        inspectable_content = inspectable_bytes.decode("utf-8")
-                        inspection_status = InspectionStatus.INSPECTED
-                    except UnicodeDecodeError:
-                        inspectable_content = None
-                        inspection_status = InspectionStatus.EXTRACTION_FAILED
-                        logger.debug(
-                            "Request %s failed UTF-8 decoding; marked extraction_failed.",
-                            correlation_id,
-                        )
+                # Case 9: Content Type, Multipart & Document Inspection
+                if mime_type == "multipart/form-data":
+                    (
+                        inspectable_content,
+                        inspection_status,
+                        multi_limits,
+                    ) = parse_multipart_payload(inspectable_bytes, content_type_raw, settings)
+                    if multi_limits:
+                        metadata["document_limitations"] = multi_limits
                 else:
-                    inspectable_content = None
-                    inspection_status = InspectionStatus.UNSUPPORTED_CONTENT_TYPE
+                    doc_type = detect_document_type(inspectable_bytes)
+                    is_doc_mime = mime_type in (
+                        "application/pdf",
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        "application/docx",
+                        "application/msword",
+                    )
+                    is_doc_ext = any(
+                        sanitized_path.lower().endswith(ext) for ext in (".pdf", ".docx")
+                    )
+
+                    if (
+                        doc_type in (DocumentType.PDF, DocumentType.DOCX)
+                        or is_doc_mime
+                        or is_doc_ext
+                    ):
+                        filename = None
+                        cd_hdr = _get_header(request.headers, "content-disposition")
+                        if cd_hdr:
+                            m_fn = re.search(
+                                r'filename\*?=(?:["\']([^"\']+)["\']|([^;\s]+))',
+                                cd_hdr,
+                                re.IGNORECASE,
+                            )
+                            if m_fn:
+                                filename = m_fn.group(1) or m_fn.group(2)
+                        if not filename and is_doc_ext:
+                            filename = sanitized_path.rsplit("/", 1)[-1]
+
+                        doc_res = extract_document(
+                            inspectable_bytes,
+                            filename=filename,
+                            declared_type=mime_type,
+                            settings=settings,
+                        )
+                        inspection_status = doc_res.status
+                        inspectable_content = doc_res.text
+                        if doc_res.limitations:
+                            metadata["document_limitations"] = doc_res.limitations
+                        if doc_res.metadata:
+                            metadata.update(doc_res.metadata)
+                    else:
+                        is_text = any(sub in mime_type for sub in TEXT_CONTENT_TYPE_SUBSTRINGS)
+                        if is_text:
+                            try:
+                                inspectable_content = inspectable_bytes.decode("utf-8")
+                                inspection_status = InspectionStatus.INSPECTED
+                            except UnicodeDecodeError:
+                                inspectable_content = None
+                                inspection_status = InspectionStatus.EXTRACTION_FAILED
+                                logger.debug(
+                                    "Request %s failed UTF-8 decoding; marked extraction_failed.",
+                                    correlation_id,
+                                )
+                        else:
+                            inspectable_content = None
+                            inspection_status = InspectionStatus.UNSUPPORTED_CONTENT_TYPE
 
     return NormalizedEvent(
         event_id=f"evt-{uuid.uuid4().hex[:16]}",
