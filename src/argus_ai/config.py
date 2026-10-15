@@ -88,6 +88,14 @@ class Settings(BaseSettings):
         default=5.0,
         description="Maximum time (in seconds) permitted for analysis API processing.",
     )
+    per_agent_timeout_seconds: float = Field(
+        default=1.5,
+        description="Maximum time (in seconds) permitted for an individual agent execution.",
+    )
+    max_agent_findings: int = Field(
+        default=50,
+        description="Maximum structured findings permitted per agent before truncation.",
+    )
 
     @field_validator("proxy_port", "analysis_api_port")
     @classmethod
@@ -105,12 +113,20 @@ class Settings(BaseSettings):
             raise ValueError(f"max_request_body_bytes must be positive, got {v}")
         return v
 
-    @field_validator("analysis_timeout_seconds")
+    @field_validator("analysis_timeout_seconds", "per_agent_timeout_seconds")
     @classmethod
     def validate_timeout(cls, v: float) -> float:
         """Validate timeout threshold."""
         if v <= 0:
-            raise ValueError(f"analysis_timeout_seconds must be positive, got {v}")
+            raise ValueError(f"Timeout values must be positive, got {v}")
+        return v
+
+    @field_validator("max_agent_findings")
+    @classmethod
+    def validate_max_findings(cls, v: int) -> int:
+        """Validate maximum findings threshold."""
+        if v <= 0:
+            raise ValueError(f"max_agent_findings must be positive, got {v}")
         return v
 
     @field_validator("api_key")

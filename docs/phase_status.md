@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 7 — Risk Assessment and Explanation Agents
+- **Current Phase**: Phase 8 — Orchestrator and Deterministic Decision Engine
 - **Current Status**: Complete (Awaiting Owner Review)
-- **Repository Branch**: `phase-07-risk-and-explanation-agents`
-- **Baseline LOC**: ~4150 LOC
+- **Repository Branch**: `phase-08-orchestrator-and-decision-engine`
+- **Baseline LOC**: ~4560 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -32,7 +32,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **5** | Content Inspection Agent | Tier 1 | Phase 4 | 2026-10-25 | Complete | Content Agent returns structured findings; redaction works; bounded execution & timeout tests pass; unavailable content marked skipped (71/71 tests pass). |
 | **6** | Destination Trust & Policy Agents | Tier 1 | Phases 4, 5 | 2026-10-27 | Complete | Both agents satisfy common contract; safe host normalization & lookalike resistance verified; rule precedence & visible invalid config failures tested (93/93 tests pass). |
 | **7** | Risk Assessment & Explanation Agents | Tier 1 | Phase 6 | 2026-10-29 | Complete | Rubric defined in docs/risk_rubric.md (D4 resolved); reproducible 0–100 scores; grounded explanations citing actual rules; secrets redacted; mandatory policy authoritative even at low score (108/108 tests pass). |
-| **8** | Orchestrator & Deterministic Decision Engine | Tier 1 | Phase 7 | 2026-10-31 | Pending | Staged execution order; Decision Precedence Table fully implemented; decision cannot be overridden. |
+| **8** | Orchestrator & Deterministic Decision Engine | Tier 1 | Phase 7 | 2026-10-31 | Complete | 5-stage pipeline; fixed 7-agent registry; worker thread timeout enforcement; Decision Precedence Table (Rows 1–7) table-driven tested; mandatory policy cannot be overridden (140/140 tests pass). |
 | **9** | Analysis API End-to-End Tests | Tier 1 | Phase 8 | 2026-11-02 | Pending | Full suite of mock requests through Analysis API; reason codes & fallback tests pass. |
 | **10** | Minimal mitmproxy Adapter | Tier 1 | Phases 2, 9 | 2026-11-04 | Pending | Async request hook routes traffic to Analysis API; basic allow/block network actions demonstrated. |
 | **11** | Proxy Enforcement & Failure Policy | Tier 1 | Phase 10 | 2026-11-06 | Pending | Proven block via destination non-receipt + positive control; WARN/ESCALATE handling; fail-closed tests. |

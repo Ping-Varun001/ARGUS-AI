@@ -75,6 +75,15 @@
 - **Fail-Safe Fallback Template**: In the event that explanation construction encounters unhandled exceptions, it reverts to a static fallback template (`EXP-FALLBACK-001`) with generic safe advisory recommendations rather than crashing or revealing raw payload data.
 - **Analysis-Only Boundary**: Neither the Risk Assessment Agent nor the Explanation Agent has enforcement authority. Their outputs are advisory evidence consumed by the Deterministic Decision Engine and audit logging subsystems.
 
+---
+
+## Phase 8 Limitations
+- **Decision Labels Only**: The Deterministic Decision Engine produces authoritative decision labels (`ALLOW`, `WARN`, `BLOCK`, `ESCALATE`). Concrete network behavior (Owner Decision D5: returning custom warning headers `X-ARGUS-Warning` or holding requests in quarantine) is deferred to Phase 11.
+- **FastAPI Endpoint Integration Deferred**: Connecting the `AnalysisOrchestrator` to the `/api/v1/analyze` route is deferred to Phase 9.
+- **Unconfigured Optional Agents**: The `behavior_risk_agent` (Phase 15) and `llm_assisted_agent` (Phase 16) are registered as `not_configured` and return `AgentStatus.SKIPPED` with reason code `AGENT_NOT_CONFIGURED`.
+- **Bounded Worker Concurrency**: Stage 1 concurrent execution utilizes thread pool isolation (`ThreadPoolExecutor`). Timeouts cleanly unblock the orchestrator without infinite waiting or process hangs.
+
+
 
 
 
