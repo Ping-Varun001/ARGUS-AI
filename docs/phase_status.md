@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 10 — Minimal mitmproxy Adapter
+- **Current Phase**: Phase 11 — Proxy Enforcement and Failure Policy
 - **Current Status**: Complete (Awaiting Owner Review)
-- **Repository Branch**: `phase-10-mitmproxy-adapter`
-- **Baseline LOC**: ~8316 LOC
+- **Repository Branch**: `phase-11-proxy-enforcement`
+- **Baseline LOC**: ~8845 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -35,7 +35,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **8** | Orchestrator & Deterministic Decision Engine | Tier 1 | Phase 7 | 2026-10-31 | Complete | 5-stage pipeline; fixed 7-agent registry; worker thread timeout enforcement; Decision Precedence Table (Rows 1–7) table-driven tested; mandatory policy cannot be overridden (140/140 tests pass). |
 | **9** | Analysis API End-to-End Tests | Tier 1 | Phase 8 | 2026-11-02 | **Complete** | Live detectors, agents, orchestrator, and decision engine wired to `/api/v1/analyze`; Phase 3 placeholder removed; 15 synthetic scenario categories verified; zero raw content leaks (159/159 tests pass). |
 | **10** | **Minimal mitmproxy Adapter** | Tier 1 | Phases 2, 9 | 2026-11-04 | **Complete** | Thin mitmproxy adapter with async hooks; safe forwarding verified via independent destination receipts; correlation logs verified; bypass detection tested; clean start/stop (173/173 tests pass). |
-| **11** | Proxy Enforcement & Failure Policy | Tier 1 | Phase 10 | 2026-11-06 | Pending | Proven block via destination non-receipt + positive control; WARN/ESCALATE handling; fail-closed tests. |
+| **11** | **Proxy Enforcement & Failure Policy** | Tier 1 | Phase 10 | 2026-11-06 | **Complete** | Proven block/escalate via destination non-receipt + positive control; WARN forwarded_with_warning; fail-closed/open explicit; interim JSONL enforcement log operational (205/205 tests pass). |
 | **12** | Inspection Status & Request Handling | Tier 1 | Phase 11 | 2026-11-08 | Pending | Explicit inspection_status enums; body size caps, decompression limits; CONNECT metadata-only verified. |
 | **13** | PDF and DOCX Inspection | Tier 2 | Phase 12 | 2026-11-10 | Pending | Supported PDF/DOCX text extracted; zip/PDF bomb protection; isolated subprocess parsing. |
 | **14** | Audit Database & Event Query API | Tier 1 | Phase 12 | 2026-11-12 | Pending | PostgreSQL schema; sanitized audit persistence; correlation query API; no raw content stored. |
@@ -56,7 +56,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **D2** | **Inspection Policy** (decision per `inspection_status` x destination class) | Before Phase 4 completes | Balanced Security Matrix (D2-Balanced): Approved -> ALLOW (WARN on body_too_large/extraction_failed); Restricted -> WARN/ESCALATE; Unknown -> ESCALATE (BLOCK on body_too_large/extraction_failed); Prohibited -> BLOCK. Every status mapped; analysis_unavailable defers to D3. | **Resolved: Balanced Security Matrix (Option 1 confirmed by Owner)** |
 | **D3** | **Failure Policy** for incomplete analysis / API outage | Phase 4 config, used Phase 8/11 | Security test default: Fail-Closed (BLOCK/ESCALATE); configurable in production via `FAILURE_POLICY` (fail-closed vs fail-open). Incomplete agent analysis escalates or defers to conservative failure policy. | **Resolved: Configurable with Test Fail-Closed Default (Option 1 confirmed by Owner)** |
 | **D4** | **Risk Rubric** (0-100 weights, level cutoffs) & WARN/ESCALATE thresholds | Phase 7 (before coding) | Propose: 0–39 LOW, 40–69 MEDIUM (WARN), 70–89 HIGH (ESCALATE), 90–100 CRITICAL (score alone never causes BLOCK; BLOCK requires mandatory policy rule). | **Resolved: 0–100 Additive Rubric documented in docs/risk_rubric.md (LOW 0–39, MEDIUM 40–69, HIGH 70–89, CRITICAL 90–100; Score alone never causes BLOCK)** |
-| **D5** | **WARN / ESCALATE Enforcement Defaults** | Before Phase 11 coding | Blueprint recommendation: <br>- `WARN`: forward to destination + flag in audit + add `X-ARGUS-Warning` header (`forwarded_with_warning`).<br>- `ESCALATE`: hold / do not forward + return "held for review" response (`escalated`). | **Proposed: Blueprint defaults** (Awaiting Owner confirmation) |
+| **D5** | **WARN / ESCALATE Enforcement Defaults** | Before Phase 11 coding | Blueprint recommendation: <br>- `WARN`: forward to destination + flag in audit + add `X-ARGUS-Warning` header (`forwarded_with_warning`).<br>- `ESCALATE`: hold / do not forward + return "held for review" response (`escalated`). | **Resolved: Confirmed Blueprint Defaults (WARN = forwarded_with_warning; ESCALATE = held, not forwarded, status escalated per confirmed D5)** |
 | **D6** | **Header Names** (Request ID & pseudonymous session) | Phase 2 (ID), Phase 11 (session) | Request ID: `X-ARGUS-Request-ID`; Session ID: `X-ARGUS-Session-ID`. | **Resolved: Request ID is 'X-ARGUS-Request-ID'; Session ID is 'X-ARGUS-Session-ID'** |
 | **D7** | **Retention Period / Deletion Rule** for synthetic test data | Phase 14 | Proposed: Test run database reset endpoint (`/api/test/reset`) enabled only in `ENVIRONMENT=test`; 30-day retention default in non-test mode. | **Pending** (To be resolved in Phase 14) |
 | **D8** | **Behavior on Audit Database Write Failure** | Phase 14 | Propose: Log error to local rotating emergency JSONL log; still execute enforcement; return 500 error in API if configured. | **Pending** (To be resolved in Phase 14) |

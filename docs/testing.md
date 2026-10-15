@@ -224,20 +224,60 @@ ruff format .
 - `test_upstream_error_handling_structured_502`: Proves connection failure to dead destination port returns 502 Bad Gateway.
 - `test_no_sensitive_headers_or_tokens_logged`: Proves Bearer tokens and cookies in transit are sanitized by RedactionFilter.
 
+### M. Proxy Normalizer Unit Tests (`tests/unit/test_proxy_normalizer.py`)
+- `test_normalizer_basic_fields_and_path_sanitization`: Verifies extraction of allowlisted fields and query string stripping from sanitized_path.
+- `test_normalizer_session_id_extraction_and_absence`: Verifies pseudonymous session ID extracted only from `X-ARGUS-Session-ID`; absent header yields `None`.
+- `test_normalizer_correlation_id_preservation`: Verifies client-supplied `X-ARGUS-Request-ID` is preserved unchanged.
+- `test_normalizer_correlation_id_generation_when_absent`: Verifies deterministic correlation ID generated when header is missing.
+- `test_normalizer_hard_body_size_cap`: Verifies payload exceeding `max_request_body_bytes` is marked `BODY_TOO_LARGE` without buffering.
+- `test_normalizer_empty_body_metadata_only`: Verifies zero-length body is marked `METADATA_ONLY`.
+- `test_normalizer_unsupported_binary_content_type`: Verifies binary content is marked `UNSUPPORTED_CONTENT_TYPE`.
+- `test_normalizer_extraction_failed_on_malformed_utf8`: Verifies decoding errors are classified as `EXTRACTION_FAILED`.
+- `test_normalizer_metadata_hygiene_and_secret_redaction`: Verifies sensitive headers (Authorization, Cookie, API keys) never leak into metadata.
+- `test_event_to_api_payload_structure`: Verifies JSON payload serialization for the Analysis API includes transient inspectable content.
+
+### N. Enforcement Logger Unit Tests (`tests/unit/test_enforcement_logger.py`)
+- `test_logger_write_and_read_single_entry`: Verifies writing and reading back sanitized JSONL enforcement records.
+- `test_logger_requires_correlation_id`: Verifies empty correlation ID raises `ValueError`.
+- `test_logger_failure_policy_recording`: Verifies failure-policy actions record `is_failure_policy: true` and descriptive failure reasons.
+- `test_logger_privacy_invariants_no_content_stored`: Verifies raw payloads, credentials, and passwords never appear in log files.
+- `test_logger_concurrent_writes`: Verifies multi-threaded concurrent log appends do not interleave or corrupt JSON lines.
+
+### O. Proxy Enforcement Unit Tests (`tests/unit/test_proxy_enforcement.py`)
+- `test_enforcement_allow_forwards`: Verifies ALLOW decision permits flow to proceed upstream.
+- `test_enforcement_block_refuses_before_upstream`: Verifies BLOCK decision halts flow and returns HTTP 403 Forbidden.
+- `test_enforcement_warn_forwards_with_warning`: Verifies WARN decision injects `X-ARGUS-Warning` into request and response.
+- `test_enforcement_escalate_held_not_forwarded`: Verifies ESCALATE decision halts flow and returns HTTP 403 "held for review".
+- `test_failure_policy_outage_fail_closed`: Verifies API outage under `fail_closed` returns HTTP 503 and records failure policy.
+- `test_failure_policy_outage_fail_open`: Verifies API outage under `fail_open` forwards traffic and records failure policy.
+- `test_failure_policy_timeout_fail_closed`: Verifies API timeout triggers fail-closed HTTP 503 refusal.
+- `test_failure_policy_invalid_schema_never_becomes_allow`: Verifies malformed API response triggers failure policy, never ALLOW.
+- `test_failure_policy_auth_failure_401`: Verifies API 401 Unauthorized triggers fail-closed refusal.
+
+### P. Proxy Enforcement Live Integration Tests (`tests/integration/test_proxy_enforcement.py`)
+- `test_safe_request_allow_forwarded_destination_receipt_exists`: Verifies safe request produces ALLOW, forwarded to destination, and receipt confirmed.
+- `test_prohibited_request_block_refused_destination_absent`: Verifies prohibited request produces BLOCK, returned 403, and receipt confirmed absent via positive control.
+- `test_warn_request_forwarded_with_warning_receipt_exists`: Verifies WARN request forwarded with `X-ARGUS-Warning` present in receipt.
+- `test_escalate_request_held_destination_absent`: Verifies ESCALATE request returned 403 and receipt confirmed absent via positive control.
+- `test_api_outage_fail_closed_refuses_traffic_and_records`: Verifies API outage under `fail_closed` refuses all in-scope traffic (503) and receipt confirmed absent via positive control.
+- `test_api_outage_fail_open_forwards_traffic_and_records`: Verifies API outage under `fail_open` forwards traffic and destination receipt exists.
+- `test_invalid_api_response_never_becomes_allow`: Verifies invalid API response produces 503 and receipt confirmed absent via positive control.
+- `test_session_id_normalization_in_enforcement_flow`: Verifies `X-ARGUS-Session-ID` propagates to destination simulator receipt.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 10 | Notes |
+| Command / Capability | Status in Phase 11 | Notes |
 |---|---|---|
-| `pytest -v` (Full test suite) | **Executed & Passing** (173/173) | 147 unit tests + 26 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, live API e2e pipeline, and mitmproxy adapter forwarding. |
+| `pytest -v` (Full test suite) | **Executed & Passing** (205/205) | 171 unit tests + 34 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, live API e2e pipeline, and mitmproxy adapter enforcement with positive control absence proofs. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
-| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all 58 files. |
+| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all 64 files. |
 | `pyrefly check` (Type checker) | **Executed & Passing** (0 errors) | Meta's Pyrefly static type checker validation. |
-| `mitmproxy` proxy commands | **Executed & Passing** (14 tests) | Real proxy startup/shutdown, async hooks, safe forwarding, correlation logging, bypass detection, and 502 error handling. |
-| `python scripts/run_proxy.py` | **Available** | Runs standalone mitmproxy gateway on `127.0.0.1:8080`. |
+| Proxy enforcement commands | **Executed & Passing** (32 tests) | Real proxy enforcement (ALLOW/BLOCK/WARN/ESCALATE), fail-closed/open outage handling, body capping, positive control absence checks, and JSONL enforcement logging. |
+| `python scripts/run_proxy.py` | **Available** | Runs standalone mitmproxy gateway on `127.0.0.1:8080` with analysis enforcement enabled by default. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
-| `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
+| `psql` / database migrations | **Untested (Deferred)** | PostgreSQL audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
 
 

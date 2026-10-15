@@ -125,3 +125,46 @@ The **Policy Evaluation Agent** evaluates normalized event metadata, content fin
    - If policy configuration is malformed, missing required fields, or exhibits conflicting destination categories, `PolicyEvaluationAgent` marks status as `FAILED` (`error_code="INVALID_POLICY_CONFIGURATION"`). It **never silently disables security controls or defaults to an unsafe allow**.
 4. **Authority Boundary**:
    - The Policy Evaluation Agent returns structured findings and recommended actions; it possesses **zero network enforcement authority**. Final enforcement decisions remain strictly with the Decision Engine (Phase 8).
+
+---
+
+## 7. Concrete Network Enforcement and Failure Policy (Phase 11, Owner Decision D5)
+
+Phase 11 connects analysis results directly to actual network enforcement actions in the `ArgusProxyAdapter`:
+
+### 1. Concrete Enforcement Actions per Decision (Owner Decision D5)
+- **`ALLOW` (`enforcement_status = forwarded`)**:
+  - Request is forwarded upstream to destination without body modification.
+  - Client correlation ID (`X-ARGUS-Request-ID`) is preserved unchanged.
+- **`BLOCK` (`enforcement_status = blocked`)**:
+  - Request is **refused before any upstream connection is initiated**.
+  - Returns `HTTP 403 Forbidden` with JSON refusal details (`policy_decision`, `rule_ids`, `reason_codes`, `correlation_id`).
+  - Zero bytes are transmitted to the upstream destination.
+  - Non-receipt is verified using independent destination simulator receipt store and positive control absence checks.
+- **`WARN` (`enforcement_status = forwarded_with_warning`)**:
+  - Request is forwarded upstream to destination.
+  - Injects `X-ARGUS-Warning` header into the upstream request (`rules=...;reasons=...`).
+  - Propagates `X-ARGUS-Warning` header back to client in the HTTP response.
+  - Flagged in operational audit.
+- **`ESCALATE` (`enforcement_status = escalated`)**:
+  - Request is **held and NOT forwarded upstream** (no approval release workflow exists).
+  - Returns `HTTP 403 Forbidden` with `"held for administrative review"` detail payload.
+  - Proven non-forwarded via independent receipt absence and positive control check.
+
+### 2. Failure Policy Semantics (Owner Decision D3)
+When the Analysis API is unavailable (connection refused, network outage), times out, returns invalid schemas, or experiences auth failure:
+- **`fail_closed` (Default in Test/Security Mode)**:
+  - Refuses **ALL in-scope requests** before upstream connection.
+  - Returns `HTTP 503 Service Unavailable` with explicit detail indicating analysis outage.
+  - Invariant: Invalid analysis responses never silently masquerade as `ALLOW`.
+- **`fail_open` (Configurable for High-Availability Deployments)**:
+  - Forwards in-scope requests upstream to maintain business continuity.
+- **Failure Audit Recording**:
+  - In both modes, the operational log explicitly records `is_failure_policy: true`, `enforcement_error_code` (e.g. `ANALYSIS_SERVICE_OUTAGE`, `ANALYSIS_SERVICE_TIMEOUT`, `ANALYSIS_AUTH_FAILURE`, `ANALYSIS_SCHEMA_MISMATCH`), and descriptive failure reasons.
+
+### 3. Interim Append-Only JSONL Enforcement Log
+Every in-scope request writes an immutable sanitized record to `data/enforcement.jsonl`:
+- Every entry carries the unique request correlation ID.
+- Separates `policy_decision` and `enforcement_status`.
+- Guarantees zero raw payload content, secrets, or auth tokens are stored.
+
