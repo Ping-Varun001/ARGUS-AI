@@ -124,17 +124,42 @@ ruff format .
 - `test_content_agent_oversized_content_truncates_safely`: Asserts oversized content > 64KB truncates cleanly with limitations recorded.
 - `test_content_agent_malformed_content_handles_gracefully`: Asserts control characters and malformed bytes are handled gracefully.
 
+### G. Destination Trust and Policy Agents (`tests/unit/test_destination_and_policy_agents.py`)
+- `test_normalize_host_schemes_and_paths`: Verifies stripping of schemes (`https://`), URL paths, query parameters, and fragments.
+- `test_normalize_host_ports`: Verifies port extraction and stripping for hostnames, IPv4, and bracketed IPv6.
+- `test_normalize_host_trailing_dot_and_case`: Verifies FQDN trailing dot stripping and lowercase normalization.
+- `test_normalize_host_lookalike_punycode_resistance`: Proves Unicode homoglyph lookalikes (Cyrillic homoglyphs) are converted to Punycode, preventing spoofing of allowed domains.
+- `test_normalize_host_missing_and_empty`: Asserts missing/empty destination yields None with limitation.
+- `test_destination_agent_approved`: Verifies approved destination classification with LOW severity and `DESTINATION_APPROVED` reason code.
+- `test_destination_agent_restricted`: Verifies restricted destination classification with MEDIUM severity and `DESTINATION_RESTRICTED` reason code.
+- `test_destination_agent_prohibited`: Verifies prohibited destination classification with HIGH severity and `DESTINATION_PROHIBITED` reason code.
+- `test_destination_agent_unknown`: Verifies unknown destination classification without malicious reputation claims.
+- `test_destination_agent_missing_host`: Verifies missing host handling yields unknown with limitation.
+- `test_destination_agent_homoglyph_spoof_fails_to_unknown`: Verifies spoofed lookalike domain fails allow-list check and falls through to unknown.
+- `test_policy_agent_mandatory_secret_block`: Verifies mandatory secret match produces `MANDATORY_ACTION_BLOCK` and CRITICAL finding.
+- `test_policy_agent_mandatory_prohibited_destination_block`: Verifies destination-only mandatory rule produces `MANDATORY_ACTION_BLOCK`.
+- `test_policy_agent_combined_rule_match_pii_to_unknown`: Verifies combined rule `POL-MAND-PII-RESTRICT` matches synthetic PII to unknown destination.
+- `test_policy_agent_combined_rule_non_match_pii_to_approved`: Verifies combined rule does NOT match when destination is approved.
+- `test_policy_agent_advisory_email_warning`: Verifies advisory rule `POL-ADV-WARN-EMAIL` produces advisory WARN action.
+- `test_policy_agent_test_trigger_markers`: Verifies explicit test markers trigger BLOCK, WARN, and ESCALATE actions.
+- `test_policy_agent_clean_event_no_rules_matched`: Verifies benign event against approved destination produces zero findings and `POLICY_NO_RULES_MATCHED`.
+- `test_policy_agent_detects_invalid_configuration`: Verifies invalid policy structure triggers `AgentStatus.FAILED` (`INVALID_POLICY_CONFIGURATION`), never silently disabling controls.
+- `test_policy_agent_session_attribute_handling`: Verifies authorized session ID in event metadata is acknowledged in agent limitations.
+- `test_policy_agent_does_not_mutate_or_enforce`: Verifies agent returns evidence only and does not execute network enforcement.
+- `test_agents_timeout_enforcement`: Verifies both agents honor deadline budget and return `AgentStatus.TIMED_OUT`.
+
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 5 | Notes |
+| Command / Capability | Status in Phase 6 | Notes |
 |---|---|---|
-| `pytest -v` (Unit tests) | **Executed & Passing** (71/71) | Tests config, safe logging, destination, schemas, privacy, detectors, ReDoS, policy, and Content Agent. |
+| `pytest -v` (Unit tests) | **Executed & Passing** (93/93) | Tests config, safe logging, destination, schemas, privacy, detectors, ReDoS, policy, Content Agent, Destination Trust Agent, and Policy Evaluation Agent. |
 | `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
+| `pyrefly check` (Type checker) | **Executed & Passing** (0 errors) | Meta's Pyrefly static type checker validation. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API on `127.0.0.1:8000`. |
 | `mitmproxy` proxy commands | **Untested (Deferred)** | Proxy adapter implementation begins in Phase 10. |
-| Multi-agent orchestration | **Untested (Deferred)** | Destination & Policy agents in Phase 6; orchestration in Phase 8. |
+| Multi-agent orchestration | **Untested (Deferred)** | Pipeline orchestration begins in Phase 8. |
 | `psql` / database migrations | **Untested (Deferred)** | Audit database implementation begins in Phase 14. |
 | Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
 
