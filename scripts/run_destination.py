@@ -6,10 +6,17 @@ Run via: python scripts/run_destination.py
 
 import argparse
 import os
+import sys
+from pathlib import Path
 
-import uvicorn
+# Ensure 'src' directory is discoverable for imports
+_SRC_DIR = str(Path(__file__).resolve().parent.parent / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
-from argus_ai.logging_config import configure_logging
+import uvicorn  # noqa: E402
+
+from argus_ai.logging_config import configure_logging  # noqa: E402
 
 
 def main() -> None:

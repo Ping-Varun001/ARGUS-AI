@@ -115,12 +115,12 @@ def test_request_id_filter_context():
 
     # When context is unset, default to "-"
     filter_.filter(record)
-    assert record.request_id == "-"
+    assert getattr(record, "request_id", None) == "-"
 
     # When context is set, use context value
     set_request_id_context("REQ-TEST-UUID-9999")
     filter_.filter(record)
-    assert record.request_id == "REQ-TEST-UUID-9999"
+    assert getattr(record, "request_id", None) == "REQ-TEST-UUID-9999"
 
 
 @pytest.mark.unit

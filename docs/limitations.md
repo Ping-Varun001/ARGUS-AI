@@ -57,6 +57,15 @@
 - **Output Capping**: Result findings are bounded to a maximum count (default: 50) per event to prevent memory exhaustion, logging truncation notices when exceeded.
 - **No Destination or Policy Evaluation**: Destination trust assessment and policy rule evaluation are deferred to Phase 6; end-to-end orchestration is deferred to Phase 8.
 
+---
+
+## Phase 6 Limitations
+- **Local Configuration Only**: The Destination Trust / Context Agent classifies destinations strictly based on local allow/restrict/deny configuration lists. It makes **zero claims about live reputation, domain safety, or external threat intelligence**.
+- **Unknown is Not Malicious**: Unlisted destinations are classified strictly as `unknown` with an explicit reason code and limitation; they are not inferred to be malicious.
+- **Static Policy Evaluation**: The Policy Evaluation Agent evaluates declarative rules against metadata and findings. It does not perform dynamic risk scoring, historical behavioral anomaly detection, or statistical analysis.
+- **Evidence-Only Boundary**: Neither the Destination Trust Agent nor the Policy Evaluation Agent has network enforcement authority. They produce structured findings and action recommendations; only the Deterministic Decision Engine (Phase 8) makes authoritative policy decisions.
+- **Orchestration Dependency**: Policy evaluation requires Stage 1 findings (content inspection and destination classification). Out-of-order execution without destination context defaults destination class to direct host categorization.
+
 
 
 
