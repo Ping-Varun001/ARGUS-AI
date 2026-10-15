@@ -66,6 +66,16 @@
 - **Evidence-Only Boundary**: Neither the Destination Trust Agent nor the Policy Evaluation Agent has network enforcement authority. They produce structured findings and action recommendations; only the Deterministic Decision Engine (Phase 8) makes authoritative policy decisions.
 - **Orchestration Dependency**: Policy evaluation requires Stage 1 findings (content inspection and destination classification). Out-of-order execution without destination context defaults destination class to direct host categorization.
 
+---
+
+## Phase 7 Limitations
+- **Heuristic Rubric Formulation**: The 0–100 risk score is computed using the documented additive scoring rubric (`docs/risk_rubric.md`, Owner Decision D4). It provides a deterministic, transparent composite ranking, but makes **no statistical claims of Bayesian probability or calibrated likelihood of compromise**.
+- **No Score-Driven Autonomous Blocking**: High or critical risk scores alone **never trigger network blocking (`BLOCK`)**. Blocking traffic strictly requires an authoritative mandatory security policy rule evaluated by the Deterministic Decision Engine (Phase 8).
+- **Template-Based Grounded Explanations**: The Explanation Agent generates explanations exclusively via deterministic string templates and rule/signal references. It does not employ external generative LLMs, preventing hallucinations, prompt injection manipulation, and non-deterministic variability.
+- **Fail-Safe Fallback Template**: In the event that explanation construction encounters unhandled exceptions, it reverts to a static fallback template (`EXP-FALLBACK-001`) with generic safe advisory recommendations rather than crashing or revealing raw payload data.
+- **Analysis-Only Boundary**: Neither the Risk Assessment Agent nor the Explanation Agent has enforcement authority. Their outputs are advisory evidence consumed by the Deterministic Decision Engine and audit logging subsystems.
+
+
 
 
 
