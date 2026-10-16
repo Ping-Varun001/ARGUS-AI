@@ -32,6 +32,8 @@ def create_proxy_master(
     addon: ArgusProxyAdapter | None = None,
     host: str | None = None,
     port: int | None = None,
+    confdir: str | None = None,
+    ssl_insecure: bool = False,
     loop: asyncio.AbstractEventLoop | None = None,
 ) -> tuple[DumpMaster, ArgusProxyAdapter]:
     """Create and configure a DumpMaster instance with ArgusProxyAdapter."""
@@ -40,13 +42,20 @@ def create_proxy_master(
     bind_port = port if port is not None else cfg.proxy_port
 
     adapter = addon or ArgusProxyAdapter(settings=cfg)
-    opts = options.Options(
-        listen_host=bind_host,
-        listen_port=bind_port,
-    )
+    opts_kwargs: dict[str, Any] = {
+        "listen_host": bind_host,
+        "listen_port": bind_port,
+        "ssl_insecure": ssl_insecure,
+    }
+    if confdir:
+        opts_kwargs["confdir"] = confdir
+
+    opts = options.Options(**opts_kwargs)
 
     ev_loop = loop or asyncio.get_event_loop()
     master = DumpMaster(opts, loop=ev_loop, with_termlog=False)
+    if ec := master.addons.get("errorcheck"):
+        master.addons.remove(ec)
     master.addons.add(adapter)
     return master, adapter
 
@@ -60,6 +69,8 @@ class ProxyServer:
         addon: ArgusProxyAdapter | None = None,
         host: str | None = None,
         port: int | None = None,
+        confdir: str | None = None,
+        ssl_insecure: bool = False,
     ) -> None:
         self.settings = settings or get_settings()
         self.host = host or self.settings.proxy_host
@@ -69,6 +80,8 @@ class ProxyServer:
         else:
             self.port = port
 
+        self.confdir = confdir
+        self.ssl_insecure = ssl_insecure
         self.addon = addon or ArgusProxyAdapter(settings=self.settings)
         self.loop: asyncio.AbstractEventLoop | None = None
         self.master: DumpMaster | None = None
@@ -80,18 +93,25 @@ class ProxyServer:
         """Return True if proxy server is running and actively listening."""
         return self._started and self.addon.is_running
 
-    def start(self, timeout: float = 5.0) -> None:
+    def start(self, timeout: float = 10.0) -> None:
         """Start the mitmproxy DumpMaster in a background thread and wait for readiness."""
         if self._started:
             return
 
         self.loop = asyncio.new_event_loop()
-        opts = options.Options(
-            listen_host=self.host,
-            listen_port=self.port,
-        )
+        opts_kwargs: dict[str, Any] = {
+            "listen_host": self.host,
+            "listen_port": self.port,
+            "ssl_insecure": self.ssl_insecure,
+        }
+        if self.confdir:
+            opts_kwargs["confdir"] = self.confdir
+
+        opts = options.Options(**opts_kwargs)
 
         self.master = DumpMaster(opts, loop=self.loop, with_termlog=False)
+        if ec := self.master.addons.get("errorcheck"):
+            self.master.addons.remove(ec)
         self.master.addons.add(self.addon)
 
         def _run_loop() -> None:

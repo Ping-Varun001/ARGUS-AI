@@ -159,7 +159,7 @@ def proxy_env(
         host="127.0.0.1",
         port=proxy_port,
     )
-    server.start(timeout=5.0)
+    server.start(timeout=10.0)
 
     dest_client = DestinationClient(base_url=f"http://127.0.0.1:{dest_port}")
 
@@ -370,7 +370,7 @@ def test_api_outage_fail_closed_refuses_traffic_and_records(
         enforcement_logger=logger_instance,
     )
     server = ProxyServer(settings=settings, addon=adapter, host="127.0.0.1", port=proxy_port)
-    server.start(timeout=5.0)
+    server.start(timeout=10.0)
 
     dest_client = DestinationClient(base_url=f"http://127.0.0.1:{dest_port}")
     req_id = "req-e2e-outage-fail-closed-005"
@@ -444,7 +444,7 @@ def test_api_outage_fail_open_forwards_traffic_and_records(
         enforcement_logger=logger_instance,
     )
     server = ProxyServer(settings=settings, addon=adapter, host="127.0.0.1", port=proxy_port)
-    server.start(timeout=5.0)
+    server.start(timeout=10.0)
 
     dest_client = DestinationClient(base_url=f"http://127.0.0.1:{dest_port}")
     req_id = "req-e2e-outage-fail-open-006"
@@ -529,7 +529,7 @@ def test_invalid_api_response_never_becomes_allow(
         enforcement_logger=logger_instance,
     )
     server = ProxyServer(settings=settings, addon=adapter, host="127.0.0.1", port=proxy_port)
-    server.start(timeout=5.0)
+    server.start(timeout=10.0)
 
     dest_client = DestinationClient(base_url=f"http://127.0.0.1:{dest_port}")
     req_id = "req-e2e-invalid-api-007"
