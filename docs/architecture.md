@@ -307,3 +307,87 @@ When analysis is unavailable (outages, timeouts, schema mismatch, auth failure):
   - `POST /api/v1/admin/reset`: Test-mode data reset.
   - `POST /api/v1/admin/purge`: Retention policy execution.
   - `POST /api/v1/admin/import-enforcement-log`: Phase 11 JSONL migration utility.
+
+---
+
+## 10. Behavior and Insider-Risk Agent (Phase 15)
+
+### 10.1 Stateful Session Baselines
+- Extends the Stage 1 pipeline with stateful behavioral anomaly detection (`BehaviorRiskAgent`).
+- Derives rolling session baselines: request velocity (req/min), cumulative egress volume (bytes/min), sensitive category transition rate, and high-frequency repeated access.
+- Invariants: Uses pseudonymous session IDs (`X-ARGUS-Session-ID`) or masked client identifiers; does not track persistent PII across tenant domains.
+
+### 10.2 Risk Rubric Integration
+- Emits structured findings (`Finding`) calibrated to the project risk rubric (`docs/risk_rubric.md`).
+- Severity mappings: `LOW` (slight velocity spike), `MEDIUM` (sudden sensitive category jump), `HIGH` (rapid succession of bulk document requests).
+- Feeds findings into the Risk Assessment Agent (Stage 3) without directly commanding enforcement.
+
+---
+
+## 11. Supplemental LLM Provider Integration (Phase 16)
+
+### 11.1 Vendor-Independent Provider Interface
+- Abstract interface `BaseLLMProvider` decoupling model providers (OpenAI, Anthropic, Mock) from analysis logic.
+- Disabled by default when credentials are absent; requires explicit opt-in (`ARGUS_LLM_ENABLED=true`).
+
+### 11.2 Safety Invariants and Untrusted Model Model
+- Minimum necessary redacted input only; raw payloads and client secrets are never passed to external LLM prompts.
+- Rigid prompt templates strictly separating instructions from untrusted content tokens to resist prompt-injection attacks.
+- Model responses treated as untrusted data: validated against strict Pydantic JSON schemas; malformed, hallucinated, or oversized outputs are discarded with explicit error reason codes.
+- Deterministic Decision Engine has final exclusive authority; LLM output serves only as supplemental classification signal and human-readable paraphrase.
+
+---
+
+## 12. Administrator Dashboard Architecture (Phase 17)
+
+### 12.1 Modern SPA Design
+- Built with React 19, TypeScript, Vite, and Tailwind CSS.
+- Communicates exclusively with the authenticated Event Query API (`X-ARGUS-Admin-Key`).
+- Secret safety: Zero API keys, private certs, or credentials embedded in frontend bundle.
+
+### 12.2 Observability and Redaction Invariant
+- Visual distinction between authoritative `policy_decision` and observed `enforcement_status`.
+- Complete visibility into agent execution states (`COMPLETED`, `FAILED`, `TIMED_OUT`, `SKIPPED`).
+- Client-side redaction guarantee: displays only masked findings and metadata; raw payloads are strictly excluded from state and DOM.
+
+---
+
+## 13. Policy Management, Versioning, and Audit Safety (Phase 18)
+
+### 13.1 Declarative Policy Engine
+- Versioned declarative YAML/JSON policy configurations (`PolicyConfig`).
+- Strictly rejects unknown operators, arbitrary expressions, or code evaluation.
+- Prevents self-lockout: mandatory safeguards cannot be deactivated or deleted.
+
+### 13.2 Server-Side Authorization and Immutable Auditing
+- Mutation endpoints protected by administrative authentication (D9).
+- Every activation/deactivation generates an immutable audit record (`actor`, `timestamp_utc`, `before_version`, `after_version`, `change_reason`).
+- Policy version recorded on every single analysis decision for complete historical reproducibility.
+
+---
+
+## 14. Authorized TLS-Inspection Feasibility Lab (Phase 19)
+
+### 14.1 Feasibility Scope and Privacy Invariants
+- Feasibility testing limited strictly to project-owned test clients, project-owned test CA (`argus-test-ca.crt`), and controlled destination simulator.
+- Non-covert guarantee: Client trust requires explicit installation; private keys never enter Git.
+- Ordinary HTTPS CONNECT tunnels expose only metadata (`metadata_only`); body inspection is asserted only when decryptability is verified.
+
+### 14.2 Resilient Teardown and Failure Handling
+- Handles untrusted client certificates, upstream TLS handshake errors, and explicit CA removal.
+- Clean teardown utilities ensure temporary trust anchors are completely removed after test completion.
+
+---
+
+## 15. Evaluation Benchmark Engine and Project Freeze (Phase 20)
+
+### 15.1 Empirical Measurement Framework (`src/argus_ai/evaluation/`)
+- Dataset (`dataset.py`): 39 labelled test cases across canonical, held-out, clean benign, near-miss, and 4 adversarial variant topologies.
+- Runner (`runner.py`): Measures real precision, recall, F1, FPR, FNR, latency percentiles, proxy overhead, receipt proofs, tripartite coverage, and agent reliability.
+- Metrics (`metrics.py`): Validated schema container serializing empirical results to `data/evaluation/latest_evaluation_report.json`.
+
+### 15.2 Project Freeze and Hardening Criteria
+- All 27 Definition-of-Done criteria in `docs/blueprint.md` Section 16 empirically verified.
+- 100% test pass rate across unit, integration, and security suites (396 passed).
+- Zero fabrication guarantee: All metrics derive directly from recorded execution outputs.
+

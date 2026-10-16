@@ -373,6 +373,5 @@ def test_explanation_agent_paraphrasing_with_fallback():
     f_fallback = res_fallback.findings[0]
     assert "Request evt-exp-1 was ALLOWED." in f_fallback.metadata["summary"]
     assert any(
-        "fell back to deterministic template" in lim.lower()
-        for lim in res_fallback.limitations
+        "fell back to deterministic template" in lim.lower() for lim in res_fallback.limitations
     )

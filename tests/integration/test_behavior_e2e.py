@@ -292,9 +292,7 @@ def test_orchestrator_pipeline_with_behavior_signals(test_db_session):
         behavior_min_events_for_baseline=3,
     )
     behavior_agent = BehaviorRiskAgent(settings=settings, session_factory=session_factory)
-    registry = create_default_agent_registry(
-        overrides={"behavior_risk_agent": behavior_agent}
-    )
+    registry = create_default_agent_registry(overrides={"behavior_risk_agent": behavior_agent})
     orchestrator = AnalysisOrchestrator(registry=registry, settings=settings)
 
     # Analyze new clean event for the same session

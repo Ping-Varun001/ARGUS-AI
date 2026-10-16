@@ -594,9 +594,7 @@ class EventRepository:
 
     def get_policy_version(self, version_string: str) -> PolicyVersionModel | None:
         """Retrieve a specific policy version by its version string."""
-        stmt = select(PolicyVersionModel).where(
-            PolicyVersionModel.version_string == version_string
-        )
+        stmt = select(PolicyVersionModel).where(PolicyVersionModel.version_string == version_string)
         return self.session.scalars(stmt).first()
 
     def list_policy_versions(self) -> list[PolicyVersionModel]:
@@ -724,4 +722,3 @@ class EventRepository:
         )
         items = list(self.session.scalars(stmt).all())
         return items, total
-

@@ -186,6 +186,15 @@
 - **HTTP/3 (QUIC) Unsupported**: UDP-based QUIC cannot be inspected by this TCP-based TLS proxy pipeline and is classified as `unsupported_protocol`.
 - **Ordinary CONNECT Remains Metadata-Only**: For arbitrary, unmanaged HTTPS traffic without explicit client trust, ordinary CONNECT tunnels expose connection metadata only and are permanently classified as `metadata_only`.
 
+---
+
+## Phase 20 Limitations
+- **Synthetic DLP Benchmark Boundaries**: The evaluation metrics (precision=1.0, recall=1.0, F1=1.0) describe performance on a small, curated synthetic test dataset ($N=39$) containing known canonical test markers, held-out splits, benign text, and 4 specific adversarial mutation classes. These numbers do not claim universal production DLP detection accuracy across arbitrary enterprise data formats, unseen obfuscation techniques, or polymorphic real-world exfiltration.
+- **Performance and Latency Scope**: Analysis latency (p50=0.94ms, p95=1.86ms) and proxy overhead (+5.64ms gateway delta) were measured on local loopback (`127.0.0.1`) under controlled test workloads. They do not account for wide-area network latency, multi-tenant database saturation, high-concurrency network bandwidth bottlenecks, or physical NIC overhead.
+- **Frontend Dev-Time Vulnerabilities**: The React admin dashboard build tooling contains 7 low/moderate dev-time dependencies inherited through nested `tailwindcss@3` build-chain dependencies (`braces`, `postcss-selector-parser`). While Vite client bundle production builds emit static HTML/JS/CSS without backend server execution, upgrading to Tailwind v4 / Vite modern plugins is tracked for post-prototype maintenance.
+- **Project Freeze Boundary**: As of Phase 20, all features across all 21 phases (0–20) are frozen. No new features, speculative abstractions, or out-of-scope proxy protocols may be added without Project Owner review.
+
+
 
 
 

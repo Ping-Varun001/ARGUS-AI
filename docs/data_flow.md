@@ -160,3 +160,27 @@ A foundational invariant of ARGUS AI is the **strict transient lifecycle** of in
 - **Auditable Event Delivery**:
   - Summary views provide metadata, timing, and separate tripartite statuses.
   - Detail views provide full linked agent runs, sanitized findings with masked evidence, and decision explanations.
+
+### Step 8: Dashboard Live Telemetry and Event Inspection (Phase 17)
+- The React + TypeScript dashboard polls or queries `GET /api/v1/events` using `X-ARGUS-Admin-Key`.
+- Renders real stored values: timestamp, destination host, tripartite status tags, masked findings, risk tier badges, and correlation IDs.
+- Provides immediate visual distinction between authoritative `policy_decision` and observed `enforcement_status`.
+- Renders zero raw payloads or credentials to enforce client-side privacy.
+
+### Step 9: Policy Mutation, Version Activation, and Audit Diffing (Phase 18)
+- Admin submits declarative policy YAML/JSON via `POST /api/v1/admin/policies`.
+- Validator verifies mandatory safeguards (`POL-MAND-SEC-001`, `POL-MAND-DEST-PROHIBITED`) are intact and syntax is declarative.
+- Upon activation (`POST /api/v1/admin/policies/{version}/activate`), creates an immutable `policy_versions` audit log entry with actor, UTC timestamp, and safe diff.
+- The new active policy version is atomically adopted by the orchestrator for subsequent request decisions.
+
+### Step 10: Authorized TLS Inspection Feasibility Path (Phase 19)
+- Dedicated test client configured with project test CA initiates TLS handshake to controlled destination.
+- mitmproxy terminates client TLS using dynamically generated server cert signed by project CA, and establishes upstream TLS to destination.
+- Request body is decrypted in memory, normalized into `NormalizedEvent(inspection_status=INSPECTED)`, and passed to the Analysis API.
+- If upstream TLS handshake fails or client certificate is untrusted, the flow is terminated with an explicit TLS error reason code.
+
+### Step 11: Benchmark Data Collection and Metric Aggregation (Phase 20)
+- `EvaluationRunner` coordinates 39 labelled items across detection, latency, proxy overhead, enforcement receipts, and agent reliability.
+- Emits atomic latency distributions, classification confusion matrices, and destination absence proofs.
+- Serializes verified empirical measurements to `data/evaluation/latest_evaluation_report.json`.
+
