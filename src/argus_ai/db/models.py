@@ -285,9 +285,7 @@ class PolicyAuditLogModel(Base):
 
     __tablename__ = "policy_audit_logs"
 
-    id: Mapped[str] = mapped_column(
-        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
-    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     action: Mapped[str] = mapped_column(
         String(32), nullable=False
     )  # create, activate, deactivate, rollback

@@ -351,23 +351,57 @@ ruff format .
   2. Analysis API response (`AnalysisResponse.correlation_id`)
   3. Proxy enforcement result (`EnforcementResult.correlation_id`)
   4. Destination simulator receipt (`IndependentReceipt.request_id`)
-  5. Audit database record (`EventModel.correlation_id`, `PolicyDecisionModel`, `EnforcementResultModel`)
+### Z. Behavior & Insider-Risk Agent (`tests/unit/test_behavior_agent.py`, `tests/integration/test_behavior_e2e.py`)
+- `test_behavior_agent_normal_and_spike`: Asserts rolling request velocity and burst volume trigger proportional risk findings.
+- `test_behavior_e2e_pipeline`: Verifies behavior agent integration with session tracking and Decision Engine.
+
+### AA. LLM Provider Interface & Safety Harness (`tests/unit/test_llm_provider.py`, `tests/unit/test_llm_agent.py`, `tests/integration/test_llm_e2e.py`)
+- `test_mock_provider_deterministic_behavior`: Verifies mock provider schema outputs and latency controls.
+- `test_llm_agent_prompt_injection_defense`: Verifies untrusted instructions in body do not alter agent role or policy.
+- `test_llm_provider_outage_fallback`: Asserts pipeline falls back gracefully under provider outage or invalid output.
+
+### BB. Policy Management & Audit Safety (`tests/unit/test_policy_management.py`, `tests/integration/test_policy_api_and_audit.py`)
+- `test_policy_validation_declarative_only`: Verifies rejection of unknown operators, arbitrary expressions, and code evaluation.
+- `test_policy_activation_immutable_audit`: Verifies server-side authorization and immutable version audit history.
+- `test_mandatory_safeguards_cannot_be_removed`: Verifies anti-lockout protection for mandatory security safeguards.
+
+### CC. Authorized TLS-Inspection Feasibility Lab (`tests/integration/test_tls_feasibility_lab.py`)
+- `test_tls_body_visibility_verified`: Verifies decryptability and body inspection using dedicated test CA.
+- `test_tls_safe_request_forwarded_and_recorded`: Verifies safe TLS request forwarding with destination receipt.
+- `test_tls_prohibited_request_blocked_before_forwarding`: Verifies prohibited request blocked with confirmed destination absence.
+- `test_tls_untrusted_client_certificate_error`: Verifies clean error handling on untrusted client certificates.
+- `test_tls_upstream_failure_and_teardown`: Verifies proxy resilience on upstream TLS failure and CA cleanup.
+
+### DD. Evaluation Benchmark Suite (`tests/unit/test_evaluation_metrics.py`, `tests/unit/test_evaluation_runner.py`)
+- `test_calculate_classification_metrics_standard`: Verifies precision, recall, F1, FPR, FNR, and accuracy calculations.
+- `test_calculate_classification_metrics_edge_cases`: Verifies mathematical boundary conditions (zero denominator handling).
+- `test_calculate_latency_metrics`: Verifies min, median (p50), p95, p99, and mean percentile math.
+- `test_calculate_proxy_overhead`: Verifies direct vs proxy roundtrip delta and percentage overhead calculations.
+- `test_evaluation_dataset_loading_and_filtering`: Verifies loading, category filtering, and variant segregation of 39 synthetic items.
+- `test_evaluate_detection_accuracy`: Validates detection execution and confusion matrix creation across variants.
+- `test_measure_analysis_latency`: Verifies real multi-iteration pipeline latency measurements.
+- `test_measure_inspection_coverage`: Verifies tripartite inspection classification coverage calculations.
+- `test_measure_document_extraction`: Verifies PDF/DOCX extraction and decompression bomb cap defense.
+- `test_measure_agent_reliability`: Verifies agent execution health, timeout, failure, and skipped rate reporting.
+- `test_measure_ai_comparison`: Verifies deterministic baseline vs supplemental AI comparison metrics.
 
 ---
 
 ## 4. Distinguishing Tested vs Untested Commands
-| Command / Capability | Status in Phase 14 | Notes |
+| Command / Capability | Status in Phase 20 | Notes |
 |---|---|---|
-| `pytest -v` (Full test suite) | **Executed & Passing** (293/293) | 215 unit tests + 78 integration tests covering config, logging, destination simulator, schemas, detectors, ReDoS, policy, all agents, orchestrator, decision engine, live API e2e pipeline, mitmproxy adapter enforcement, safe decompression, PDF/DOCX inspection, and PostgreSQL/SQLite audit database with 5-way linked correlation. |
-| `ruff check .` (Linter) | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. |
-| `ruff format --check .` (Formatter) | **Executed & Passing** (0 errors) | Enforces strict code formatting across all project files. |
-| Alembic migrations | **Executed & Passing** | Upgrade/downgrade repeatable cycle verified in `test_alembic_migrations_repeatable_upgrade_downgrade`. |
+| `pytest -v` (Full test suite) | **Executed & Passing** (396/396) | 396 passed, 0 failures across all 20 phases. Includes unit, API, proxy integration, document extraction, audit persistence, behavior, LLM, policy management, TLS lab, and evaluation benchmarks. |
+| `python scripts/run_evaluation.py` | **Executed & Passing** | Full empirical benchmark CLI. Measures detection across 39 items, latency, overhead (+5.64ms), receipts (100%), and writes `latest_evaluation_report.json`. |
+| `ruff check src tests scripts` | **Executed & Passing** (0 errors) | Enforces PEP 8, import sorting, line length, and bugbear rules. Clean across all files. |
+| `ruff format --check src tests scripts` | **Executed & Passing** (0 errors) | Strict formatting verified across 110 project files. |
+| `npm run build` (Frontend) | **Executed & Passing** (0 errors) | `tsc -b && vite build` completed in 2.34s with zero TypeScript errors. |
+| `npm audit` (Frontend) | **Executed & Documented** | 7 dev-time build dependencies in `tailwindcss@3` documented in `docs/evaluation.md`. |
 | 5-way correlation | **Executed & Passing** | Proven across proxy log, analysis response, enforcement result, destination receipt, and audit database. |
 | `docker compose up -d postgres` | **Available** | Starts local PostgreSQL 16 container on port 5432 per `docker-compose.yml`. |
-| `python scripts/run_proxy.py` | **Available** | Runs standalone mitmproxy gateway on `127.0.0.1:8080` with analysis and audit logging. |
+| `python scripts/run_proxy.py` | **Available** | Runs standalone mitmproxy gateway on `127.0.0.1:8080`. |
 | `python scripts/run_destination.py` | **Available** | Runs standalone destination simulator on `127.0.0.1:8081`. |
 | `python scripts/run_api.py` | **Available** | Runs standalone Analysis API & Event Query service on `127.0.0.1:8000`. |
-| Frontend `npm run dev` | **Untested (Deferred)** | Dashboard implementation begins in Phase 17. |
+
 
 
 

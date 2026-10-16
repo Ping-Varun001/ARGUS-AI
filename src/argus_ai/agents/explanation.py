@@ -214,10 +214,7 @@ class ExplanationAgent(BaseAgent):
                     candidate = llm_resp.content.strip()
                     # Validate paraphrase: must mention decision keyword and not be oversized
                     decision_keyword = decision.value.lower()
-                    if (
-                        decision_keyword in candidate.lower()
-                        and 10 <= len(candidate) <= 500
-                    ):
+                    if decision_keyword in candidate.lower() and 10 <= len(candidate) <= 500:
                         paraphrased_summary = candidate
                         limitations.append("Summary includes validated LLM paraphrase.")
                     else:

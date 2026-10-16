@@ -492,4 +492,3 @@ def compute_policy_diff(before: PolicyConfig, after: PolicyConfig) -> dict[str, 
         "failure_policy_changed": failure_policy_changed,
         "inspection_matrix_changed": inspection_matrix_changed,
     }
-

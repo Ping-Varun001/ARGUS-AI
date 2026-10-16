@@ -229,4 +229,3 @@ class PolicyValidationResponse(BaseModel):
     valid: bool
     safeguards_intact: bool
     issues: list[str] = Field(default_factory=list)
-

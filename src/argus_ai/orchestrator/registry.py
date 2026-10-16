@@ -175,9 +175,7 @@ def create_default_agent_registry(
         stage=1,
         is_optional=True,
         agent_instance=behavior_agent,
-        not_configured_reason=(
-            "Behavior risk analysis agent is not configured."
-        ),
+        not_configured_reason=("Behavior risk analysis agent is not configured."),
     )
 
     # 4. Policy Evaluation Agent (Stage 2, core)

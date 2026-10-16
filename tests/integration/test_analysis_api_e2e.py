@@ -599,4 +599,3 @@ def test_api_get_admin_status(client, test_settings):
     assert data["registered_agents_count"] == 7
     assert len(data["registered_agents"]) == 7
     assert "timestamp_utc" in data
-

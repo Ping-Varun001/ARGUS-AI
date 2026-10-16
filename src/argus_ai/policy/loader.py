@@ -22,9 +22,7 @@ class PolicyLoadError(ValueError):
     """Raised when a policy configuration fails syntax, schema, or invariant validation."""
 
 
-def load_policy_from_dict(
-    data: dict[str, Any], enforce_safeguards: bool = True
-) -> PolicyConfig:
+def load_policy_from_dict(data: dict[str, Any], enforce_safeguards: bool = True) -> PolicyConfig:
     """Validate and instantiate a PolicyConfig from a dictionary."""
     try:
         policy = PolicyConfig.model_validate(data)
@@ -38,9 +36,7 @@ def load_policy_from_dict(
     return policy
 
 
-def load_policy_from_json(
-    json_content: str, enforce_safeguards: bool = True
-) -> PolicyConfig:
+def load_policy_from_json(json_content: str, enforce_safeguards: bool = True) -> PolicyConfig:
     """Validate and instantiate a PolicyConfig from raw JSON text."""
     try:
         data = json.loads(json_content)

@@ -278,9 +278,7 @@ class AnalysisOrchestrator:
         llm_res = self._safe_validate_agent_result(raw_llm_res, "llm_assisted_agent")
         agent_results_map["llm_assisted_agent"] = llm_res
 
-        semantic_findings = [
-            f for f in llm_res.findings if f.category == "semantic_classification"
-        ]
+        semantic_findings = [f for f in llm_res.findings if f.category == "semantic_classification"]
         risk_input_findings = (
             stage3_findings + semantic_findings if semantic_findings else stage3_findings
         )

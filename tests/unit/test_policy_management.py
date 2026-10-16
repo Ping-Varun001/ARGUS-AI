@@ -54,7 +54,7 @@ def test_declarative_condition_operators():
 def test_code_expression_injection_defense():
     """2. Code & Expression Injection Defense: Rejects dynamic code execution patterns."""
     dangerous_payloads = [
-        "eval('__import__(\"os\").system(\"id\")')",
+        'eval(\'__import__("os").system("id")\')',
         "exec('import sys')",
         "__class__.__bases__[0]",
         "lambda x: x",
@@ -136,9 +136,7 @@ def test_mandatory_safeguard_prohibited_destinations_cannot_be_removed():
     """5. Mandatory Safeguard: Attempting to remove prohibited destinations rule is rejected."""
     policy = create_default_policy()
     # Remove prohibited destination blocking rule
-    policy.rules = [
-        r for r in policy.rules if r.target_destination != DestinationClass.PROHIBITED
-    ]
+    policy.rules = [r for r in policy.rules if r.target_destination != DestinationClass.PROHIBITED]
 
     with pytest.raises(MandatorySafeguardError, match="BLOCK rule for prohibited destinations"):
         validate_mandatory_safeguards(policy)
@@ -148,9 +146,9 @@ def test_mandatory_safeguard_matrix_prohibited_must_be_block():
     """6. Mandatory Safeguard: Prohibited destinations in inspection matrix must be BLOCK."""
     policy = create_default_policy()
     # Attempt weakening: set PROHIBITED to ALLOW for inspected traffic
-    policy.inspection_policy.matrix[InspectionStatus.INSPECTED][
-        DestinationClass.PROHIBITED
-    ] = PolicyDecision.ALLOW
+    policy.inspection_policy.matrix[InspectionStatus.INSPECTED][DestinationClass.PROHIBITED] = (
+        PolicyDecision.ALLOW
+    )
 
     with pytest.raises(
         MandatorySafeguardError,

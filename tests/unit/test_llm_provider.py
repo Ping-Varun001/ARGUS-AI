@@ -39,14 +39,14 @@ from argus_ai.providers import (
 def test_response_schema_invariants():
     """LLMResponse requires content, provider_name, model_version, and non-negative latency."""
     resp = LLMResponse(
-        content="{\"category\": \"benign\"}",
+        content='{"category": "benign"}',
         provider_name="mock",
         model_version="mock-v1",
         latency_ms=15.4,
         prompt_tokens=20,
         completion_tokens=10,
     )
-    assert resp.content == "{\"category\": \"benign\"}"
+    assert resp.content == '{"category": "benign"}'
     assert resp.provider_name == "mock"
     assert resp.latency_ms == 15.4
     assert resp.prompt_tokens == 20
@@ -71,11 +71,11 @@ def test_mock_provider_normal_completion():
 @pytest.mark.unit
 def test_mock_provider_canned_responses():
     """Mock provider returns canned responses in FIFO order."""
-    provider = MockLLMProvider(canned_responses=["{\"result\": 1}", "{\"result\": 2}"])
+    provider = MockLLMProvider(canned_responses=['{"result": 1}', '{"result": 2}'])
     r1 = provider.complete_sync("p1")
     r2 = provider.complete_sync("p2")
-    assert r1.content == "{\"result\": 1}"
-    assert r2.content == "{\"result\": 2}"
+    assert r1.content == '{"result": 1}'
+    assert r2.content == '{"result": 2}'
 
 
 @pytest.mark.unit
