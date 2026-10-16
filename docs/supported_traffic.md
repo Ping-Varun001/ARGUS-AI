@@ -180,3 +180,36 @@ When traffic is uninspected or partially inspected, the Deterministic Decision E
    - QUIC operates over UDP on port 443.
    - mitmproxy and ARGUS AI HTTP inspection pipeline support TCP-based HTTP/1.0, HTTP/1.1, and HTTP/2.
    - QUIC traffic cannot be inspected by this pipeline and is honestly classified as `unsupported_protocol`.
+
+---
+
+## 7. Authorized TLS-Inspection Feasibility Lab (Phase 19, Owner Decision D10)
+
+Phase 19 evaluates the feasibility of deep HTTPS content inspection under strictly controlled, authorized lab conditions:
+
+### 1. Authorization Boundary and Lab Scope
+- **Strict Confinement**: The TLS feasibility lab is limited to systems the project owner is authorized to inspect. It is **not** a covert surveillance or interception feature.
+- **Ordinary CONNECT Invariant**: Ordinary HTTPS `CONNECT` tunnels remain permanently classified as `metadata_only` (`inspectable_content = None`). Deep content inspection is claimed **only** when explicit client trust and decrypted body availability are proven.
+
+### 2. Tested Configuration and Test Stack
+- **Test Client**: Python `httpx 0.28.1` client using HTTP/1.1 over TLS 1.3/1.2.
+- **Project-Owned Test CA**: Generated dynamically in an isolated ephemeral directory using `mitmproxy.certs.CertStore(key_size=2048)`.
+- **Zero Git Secrets**: Ephemeral CA private keys and certificates are never committed to Git.
+- **Client Trust Opt-In**: Client trust is established strictly per-client via `httpx.Client(verify=ca_cert_path)`. Zero machine-wide, OS root, or enterprise trust stores are altered.
+- **Controlled Destination**: Local `DestinationSimulator` running over TLS on `127.0.0.1` using an ephemeral server certificate with Subject Alternative Names (SAN).
+- **Proxy Gateway**: mitmproxy 11.x DumpMaster with `ArgusProxyAdapter` and `ProxyServer(confdir=..., ssl_insecure=True)`.
+
+### 3. Empirical Verification Outcomes
+1. **Body Visibility Proven**: Decrypted HTTPS requests expose complete plaintext bodies in-memory. `normalize_flow` classifies the request as `InspectionStatus.INSPECTED` and extracts `inspectable_content`.
+2. **Safe Request Forwarding**: Safe HTTPS payloads are evaluated as `PolicyDecision.ALLOW`, forwarded upstream over TLS, and confirmed by the independent destination receipt log.
+3. **Prohibited Request Blocking**: Payloads containing synthetic secrets (`ARGUS_TEST_KEY_...`) are evaluated as `PolicyDecision.BLOCK`, refused with `HTTP 403 Forbidden` before upstream forwarding, and verified absent from destination receipts following a positive-control reachability check.
+4. **Untrusted Client TLS Error**: Clients configured with standard system trust (not trusting the ephemeral test CA) fail cleanly during the TLS handshake with `httpx.ConnectError` / `ssl.SSLError`.
+5. **CA Removal / Revocation**: Removing the test CA from the client configuration revokes trust and blocks all subsequent HTTPS connections.
+6. **Upstream Failure Handling**: When the destination server is down or unreachable, the proxy catches the upstream failure and returns a structured `502 Bad Gateway` / `503 Service Unavailable` response per failure policy.
+7. **Clean Teardown and Purge**: The `teardown_tls_lab_directory` utility cleanly deletes all ephemeral certificates, keys, and temporary directories upon test completion.
+
+### 4. Honest Protocol and Application Exclusions
+- **Certificate Pinning**: Applications enforcing certificate pinning (e.g. mobile banking apps, hardened desktop clients) reject proxy-minted certificates and abort the connection at the TLS layer. ARGUS AI does not claim or attempt covert pinning bypass.
+- **HTTP/3 (QUIC)**: Operates over UDP and cannot be processed by the TCP-based TLS proxy pipeline; classified as `unsupported_protocol`.
+- **Production Feasibility Boundary**: In production environments without managed enterprise device enrollment (MDM/GPO) and controlled CA distribution, ordinary HTTPS CONNECT traffic remains `metadata_only`.
+

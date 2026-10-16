@@ -176,6 +176,17 @@
 - **Immutable Policy Audit Logs**: Policy audit entries (`policy_audit_logs`) are append-only and cannot be modified, overwritten, or deleted via the API.
 - **Server-Side Authorization Boundary**: Authorization is enforced strictly on the server (`X-ARGUS-Admin-Role: admin` required for mutations; `viewer` and `auditor` restricted to read-only). UI hiding is never treated as authorization.
 
+---
+
+## Phase 19 Limitations
+- **Experimental Feasibility Lab Only**: Phase 19 proves technical feasibility in an explicitly authorized test lab with dedicated test clients and a project-owned test CA. It is **not** a general production TLS interception deployment, nor a covert interception tool.
+- **Explicit Client Trust Required**: Deep HTTPS content inspection functions exclusively when the client explicitly trusts the project CA (e.g. `httpx.Client(verify=ca_cert_path)`). Clients without configured trust fail cleanly at the TLS handshake with verification errors.
+- **No Machine-Wide Trust Installation**: Phase 19 does not silently install certificates into operating system, browser, or enterprise root trust stores. All CA materials are ephemeral and purged upon teardown.
+- **Zero Bypass of Certificate Pinning**: Applications enforcing certificate pinning (verifying the genuine leaf certificate or intermediate CA) reject proxy-generated certificates and abort the connection at the TLS layer. ARGUS AI does not claim or attempt covert unpinning.
+- **HTTP/3 (QUIC) Unsupported**: UDP-based QUIC cannot be inspected by this TCP-based TLS proxy pipeline and is classified as `unsupported_protocol`.
+- **Ordinary CONNECT Remains Metadata-Only**: For arbitrary, unmanaged HTTPS traffic without explicit client trust, ordinary CONNECT tunnels expose connection metadata only and are permanently classified as `metadata_only`.
+
+
 
 
 
