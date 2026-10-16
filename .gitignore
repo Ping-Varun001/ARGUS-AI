@@ -9,12 +9,13 @@
 *.env
 *.secret
 
-# 2. Python Virtual Environments & Packages
+# 2. Python Virtual Environments & Node Packages
 .venv/
 venv/
 ENV/
 env/
 __pypackages__/
+node_modules/
 
 # 3. Python Bytecode & Artifacts
 __pycache__/

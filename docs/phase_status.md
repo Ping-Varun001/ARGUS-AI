@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 16 — Optional LLM Provider & AI Capabilities
+- **Current Phase**: Phase 17 — Administrator Dashboard (Tier 1: Minimal; approved read-only pages)
 - **Current Status**: Complete
-- **Repository Branch**: `phase-16-llm-provider`
-- **Baseline LOC**: ~13,564 LOC
+- **Repository Branch**: `phase-17-admin-dashboard`
+- **Baseline LOC**: ~14,210 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -41,7 +41,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **14** | **Audit Database & Event Query API** | Tier 1 | Phase 12 | 2026-11-12 | **Complete** | PostgreSQL/SQLAlchemy 2.x schema & repeatable Alembic migrations; 7 audit tables; tripartite status separation; zero raw content stored; UTC timestamps; D7 retention purge & test reset; D8 visible DB write failure with emergency fallback; D9 X-ARGUS-Admin-Key auth; validated & injection-protected query API; 5-way linked correlation verified across proxy log, analysis result, enforcement record, destination receipt, and database rows (293/293 tests pass). |
 | **15** | **Behavior / Insider-Risk Agent** | Tier 2 | Phase 14 | 2026-11-14 | **Complete** | Authorized pseudonymous session ID validation & strict PII rejection; deterministic agent evaluates 4 blueprint signals over sliding window; behavior_aggregates table added via repeatable migration; 30.0 risk score contribution cap enforced; admin audit logging on user history query; synthetic calibration & held-out datasets verified with zero false positives on normal traffic (316/316 tests pass). |
 | **16** | **Optional LLM Provider & AI Capabilities** | Tier 3 | Phase 8 | 2026-11-16 | **Complete** | Vendor-independent provider interface; mock provider for offline tests; supplemental semantic classification signal; optional explanation paraphrase; strict prompt injection defense & schema validation; zero external network calls in automated tests; comparative evaluation documented (352/352 tests pass). |
-| **17** | Administrator Dashboard | Tier 1 | Phase 14 | 2026-11-17 | Pending | React/TypeScript/Vite dashboard; view event list, detail, agent findings, enforcement status. |
+| **17** | **Administrator Dashboard** | Tier 1 | Phase 14 | 2026-11-17 | **Complete** | React 19 + TypeScript + Vite + Tailwind CSS dashboard reading real event API; zero secrets in bundle; displays actual stored values (UTC timestamps, destination, inspection status, pseudonymous session ID, 5-stage agent status matrix with failed/timed_out/skipped, matched rule IDs, risk score/level, authority decision vs observed enforcement visually distinct, correlation ID); defense-in-depth safe text sanitization; approved read-only policy rules and system status pages; 20/20 frontend tests pass, 354/354 backend tests pass. |
 | **18** | Policy Management & Admin Safety | Tier 2 | Phase 17 | 2026-11-18 | Pending | Admin policy edit, validation, audit log; safe rollback. |
 | **19** | Authorized TLS-Inspection Feasibility Lab | Tier 3 | Phase 12 | 2026-11-19 | Pending | Controlled TLS test client with test CA; documented limitations (pinning, HTTP/3). |
 | **20** | Evaluation, Hardening & Project Freeze | Tier 1 | All Tier 1 | 2026-11-20 | Pending | Full regression test suite; real evaluation metrics computed; demo script verified; repo frozen. |

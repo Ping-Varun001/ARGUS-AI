@@ -80,6 +80,15 @@ class Settings(BaseSettings):
         default=SecretStr("argus-admin-placeholder-token-5678"),
         description="Admin authentication token for management and query endpoints.",
     )
+    cors_allowed_origins: list[str] = Field(
+        default=[
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+        ],
+        description="Allowlisted CORS origins for the administrator dashboard.",
+    )
 
     # Failure Policy (fail_closed in test/security mode)
     failure_policy: Literal["fail_closed", "fail_open"] = Field(

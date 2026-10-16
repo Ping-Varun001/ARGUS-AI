@@ -211,6 +211,17 @@ def create_analysis_app(
     app.state.policy = pol
     app.state.audit_service = audit
 
+    if cfg.cors_allowed_origins:
+        from fastapi.middleware.cors import CORSMiddleware
+
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cfg.cors_allowed_origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
     def verify_admin_key(
         x_argus_admin_key: str | None = Header(default=None, alias=ADMIN_KEY_HEADER),
     ) -> str:
@@ -456,6 +467,57 @@ def create_analysis_app(
                 detail=f"Event with ID '{event_id}' not found.",
             )
         return _model_to_detail(record)
+
+    @app.get(
+        "/api/v1/policy",
+        tags=["Policy"],
+        dependencies=[Depends(verify_admin_key)],
+    )
+    async def get_active_policy_config() -> dict[str, Any]:
+        """Read-only view of active deterministic policy configuration."""
+        return {
+            "schema_version": pol.schema_version,
+            "policy_version": pol.schema_version,
+            "rules": [r.model_dump() for r in pol.rules],
+            "failure_policy": pol.failure_policy.model_dump(),
+            "destination_categories": pol.destination_categories.model_dump(),
+        }
+
+    @app.get(
+        "/api/v1/admin/status",
+        tags=["Administration"],
+        dependencies=[Depends(verify_admin_key)],
+    )
+    async def get_system_status(
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> dict[str, Any]:
+        """System status including DB health, pipeline registration, and environment info."""
+        event_count = 0
+        if db is not None:
+            try:
+                repo = EventRepository(db, settings=cfg)
+                _, event_count = repo.query_events(limit=1, offset=0)
+            except Exception:
+                event_count = 0
+
+        return {
+            "status": "operational",
+            "environment": cfg.environment,
+            "database_connected": db is not None,
+            "audit_db_enabled": cfg.audit_db_enabled,
+            "total_persisted_events": event_count,
+            "registered_agents_count": orch.registry.registered_count,
+            "registered_agents": [
+                {
+                    "name": reg.name,
+                    "stage": reg.stage,
+                    "is_optional": reg.is_optional,
+                    "status": "configured" if reg.agent_instance is not None else "unconfigured",
+                }
+                for reg in orch.registry.get_all_agents()
+            ],
+            "timestamp_utc": datetime.now(UTC).isoformat(),
+        }
 
     @app.post(
         "/api/v1/admin/reset",
