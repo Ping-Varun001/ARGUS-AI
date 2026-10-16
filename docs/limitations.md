@@ -146,11 +146,15 @@
 - **Score Advisory Boundary & Mandatory Policy Precedence**: Behavioral signals affect risk scoring exclusively via documented rubric inputs (+10 to +20 points per signal, strictly capped at +30.0 total). Elevated risk scores alone **never cause network blocking (`BLOCK`)**; mandatory policy rules remain unconditionally authoritative.
 - **Restricted and Audited Access to Session History**: Access to session history via `GET /api/v1/admin/behavior/{session_id}` is restricted strictly to authenticated administrators (`X-ARGUS-Admin-Key`) and every query is logged with an auditable security entry.
 
+---
 
-
-
-
-
+## Phase 16 Limitations
+- **AI is Strictly Supplemental and Advisory**: The LLM-Assisted Agent and provider provide optional supplemental semantic risk signals and optional explanation paraphrasing only. An LLM **never makes network enforcement decisions, never overrides deterministic policy rules, and never alters mandatory block rules**.
+- **Disabled by Default**: When no provider credentials exist or `ARGUS_LLM_ENABLED` is false (default), the LLM agent is cleanly skipped (`AgentStatus.SKIPPED` with `LLM_DISABLED`). The core proxy security gateway functions 100% deterministically without external models.
+- **Untrusted Output Boundary**: All LLM completions are treated as untrusted data. Completions are strictly validated against Pydantic JSON schemas. Malformed JSON, schema violations, refusals, or oversized responses are rejected safely without failing the security pipeline.
+- **Prompt Injection Defense**: Intercepted request content is explicitly demarcated inside `<untrusted_content>` tags, and the system prompt explicitly forbids executing instructions from untrusted data. No tools, shell commands, or network privileges are given to the model.
+- **Zero Raw Payloads by Default**: Unless `ARGUS_LLM_RAW_PAYLOAD_OPT_IN` is explicitly set to true, only minimal redacted snippets (all secrets, tokens, and PII masked) capped at 500 characters are provided to the provider.
+- **No External Network Calls in Automated Tests**: All unit and integration test suites run 100% offline using `MockLLMProvider`, ensuring complete test independence, zero API costs, and zero external dependencies.
 
 
 

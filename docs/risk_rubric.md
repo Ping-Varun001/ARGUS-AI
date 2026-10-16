@@ -79,6 +79,18 @@ When an authorized pseudonymous session has sufficient history and exhibits beha
 **Maximum Behavioral Contribution Cap**: +30.0.  
 Behavioral contributions alone cannot push clean traffic into Critical risk (score clamped at 30.0 max), and **score alone NEVER causes BLOCK**. Mandatory policies remain unconditionally authoritative.
 
+### 2.5 AI-Assisted Semantic Signal Contributions (Phase 16, Owner Decision D10)
+When the optional LLM provider is enabled and semantic analysis detects elevated risk in the minimized context:
+
+| Signal ID | Weight | Severity | Description / Rationale |
+|---|---|---|---|
+| `SIG-LLM-PROMPT-INJECTION` | +15.0 | HIGH | Prompt injection or system directive override attempt detected inside untrusted content. |
+| `SIG-LLM-EXFILTRATION` | +15.0 | HIGH | Semantic pattern indicating covert data exfiltration or reconnaissance. |
+| `SIG-LLM-SEMANTIC-RISK` | +10.0 | MEDIUM | Generalized semantic risk pattern identified in request context. |
+
+**Maximum AI Semantic Contribution Cap**: +15.0.  
+AI signals are strictly advisory; they provide supplemental context to the risk score but **cannot alter mandatory policies or directly cause network blocking**. Model output is treated as untrusted data.
+
 ---
 
 ## 3. Risk Level Cutoffs

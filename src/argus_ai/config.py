@@ -223,6 +223,54 @@ class Settings(BaseSettings):
         description="Baseline expected event count per sliding window.",
     )
 
+    # Phase 16: Optional LLM Provider & AI Capabilities
+    llm_enabled: bool = Field(
+        default=False,
+        description="Enable optional LLM provider and AI capabilities (Phase 16).",
+    )
+    llm_provider: str = Field(
+        default="mock",
+        description="LLM provider implementation ('mock', 'generic_http', 'none').",
+    )
+    llm_model: str = Field(
+        default="mock-model-v1",
+        description="Model name/identifier for the LLM provider.",
+    )
+    llm_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        description="API key for external LLM provider. Never logged.",
+    )
+    llm_api_base: str = Field(
+        default="https://api.openai.com/v1",
+        description="Base URL for generic HTTP / OpenAI-compatible endpoint.",
+    )
+    llm_timeout_seconds: float = Field(
+        default=2.0,
+        ge=0.1,
+        le=30.0,
+        description="Strict timeout for LLM provider requests.",
+    )
+    llm_max_tokens: int = Field(
+        default=512,
+        ge=16,
+        le=4096,
+        description="Maximum completion tokens requested from LLM provider.",
+    )
+    llm_max_output_bytes: int = Field(
+        default=4096,
+        ge=128,
+        le=65536,
+        description="Maximum output size in bytes permitted from LLM provider.",
+    )
+    llm_raw_payload_opt_in: bool = Field(
+        default=False,
+        description="Explicit opt-in to transmit raw payload content. Default False.",
+    )
+    llm_paraphrase_enabled: bool = Field(
+        default=False,
+        description="Enable optional LLM paraphrasing of structured explanations.",
+    )
+
     @field_validator("proxy_port", "analysis_api_port", "destination_port")
     @classmethod
     def validate_port(cls, v: int) -> int:

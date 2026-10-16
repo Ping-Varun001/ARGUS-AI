@@ -55,6 +55,7 @@ REDACTION_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     # Common token prefixes: ghp_..., sk-..., xoxb-..., etc.
     (re.compile(r"\b(sk-[A-Za-z0-9]{20,})\b"), "[REDACTED]"),
     (re.compile(r"\b(ghp_[A-Za-z0-9]{30,})\b"), "[REDACTED]"),
+    (re.compile(r"\b(AKIA[0-9A-Z]{16})\b"), "[REDACTED_AWS_KEY]"),
 ]
 
 

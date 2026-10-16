@@ -75,6 +75,14 @@ BEHAVIOR_SIGNAL_WEIGHTS: dict[str, float] = {
 }
 BEHAVIOR_SIGNALS_CAP: float = 30.0
 
+# AI / Semantic signal weights and maximum cap (Phase 16, Owner Decision D10)
+AI_SIGNAL_WEIGHTS: dict[str, float] = {
+    "SIG-LLM-SEMANTIC-RISK": 10.0,
+    "SIG-LLM-PROMPT-INJECTION": 15.0,
+    "SIG-LLM-EXFILTRATION": 15.0,
+}
+AI_SIGNALS_CAP: float = 15.0
+
 
 def score_to_risk_level(score: float, thresholds: RiskThresholdConfig) -> RiskLevel:
     """Map a continuous 0.0-100.0 score to a discrete RiskLevel tier."""
@@ -139,6 +147,7 @@ class RiskAssessmentAgent(BaseAgent):
                 "risk_assessment",
                 "explanation",
                 "behavior_signal",
+                "semantic_classification",
             ):
                 continue
 
@@ -208,6 +217,25 @@ class RiskAssessmentAgent(BaseAgent):
                 limitations.append(
                     f"Behavioral signals risk contribution capped at {BEHAVIOR_SIGNALS_CAP:.1f} "
                     f"(raw: {behavior_raw_sum:.1f})."
+                )
+
+        # 5. Evaluate AI / semantic classification signals (Phase 16, Owner Decision D10)
+        ai_raw_sum = 0.0
+        ai_signal_ids: list[str] = []
+        for f in prior_findings:
+            if f.category == "semantic_classification":
+                sig_id = f.rule_id or ""
+                weight = AI_SIGNAL_WEIGHTS.get(sig_id, 10.0)
+                ai_raw_sum += weight
+                ai_signal_ids.append(sig_id)
+
+        if ai_raw_sum > 0.0:
+            effective_ai_weight = min(ai_raw_sum, AI_SIGNALS_CAP)
+            contributions["ai_semantic_signals"] = effective_ai_weight
+            if ai_raw_sum > AI_SIGNALS_CAP:
+                limitations.append(
+                    f"AI semantic signals risk contribution capped at {AI_SIGNALS_CAP:.1f} "
+                    f"(raw: {ai_raw_sum:.1f})."
                 )
 
         # Sum contributions and clamp strictly to [0.0, 100.0]
