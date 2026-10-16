@@ -14,6 +14,7 @@ import logging
 
 from argus_ai.agents.base import BaseAgent
 from argus_ai.agents.contracts import AgentInput
+from argus_ai.config import Settings, get_settings
 from argus_ai.core.decisions import (
     AgentStatus,
     InspectionStatus,
@@ -21,6 +22,7 @@ from argus_ai.core.decisions import (
     RiskLevel,
 )
 from argus_ai.core.findings import AgentResult, Finding
+from argus_ai.providers import BaseLLMProvider, get_llm_provider
 
 logger = logging.getLogger(__name__)
 
@@ -51,12 +53,19 @@ def _format_recommendation(decision: PolicyDecision) -> str:
 class ExplanationAgent(BaseAgent):
     """Specialized agent producing structured explanations grounded in validated evidence."""
 
-    def __init__(self, version: str = EXPLANATION_VERSION) -> None:
+    def __init__(
+        self,
+        version: str = EXPLANATION_VERSION,
+        provider: BaseLLMProvider | None = None,
+        settings: Settings | None = None,
+    ) -> None:
         super().__init__(
             agent_name="explanation_agent",
             version=version,
             description="Evidence-grounded audit explanations and recommendations.",
         )
+        self.settings = settings or get_settings()
+        self.provider = provider if provider is not None else get_llm_provider(self.settings)
 
     def _process(self, input_data: AgentInput) -> AgentResult:
         event = input_data.normalized_event
@@ -184,6 +193,45 @@ class ExplanationAgent(BaseAgent):
                     "explanation is strictly limited to connection metadata and policy rules."
                 )
 
+            # Optional LLM Paraphrasing (Phase 16)
+            paraphrased_summary: str | None = None
+            if self.settings.llm_paraphrase_enabled and self.provider is not None:
+                try:
+                    system_prompt = (
+                        "You are an enterprise proxy explanation assistant. "
+                        "Paraphrase the following structured security explanation into a clear, "
+                        "professional 1-2 sentence summary for an administrator. "
+                        f"CRITICAL: You MUST preserve the exact decision '{decision.value}' "
+                        "and cannot add or invent new findings, rules, or claims."
+                    )
+                    user_prompt = f"Original structured explanation:\n{summary}"
+                    llm_resp = self.provider.complete_sync(
+                        prompt=user_prompt,
+                        system_prompt=system_prompt,
+                        max_tokens=150,
+                        temperature=0.0,
+                    )
+                    candidate = llm_resp.content.strip()
+                    # Validate paraphrase: must mention decision keyword and not be oversized
+                    decision_keyword = decision.value.lower()
+                    if (
+                        decision_keyword in candidate.lower()
+                        and 10 <= len(candidate) <= 500
+                    ):
+                        paraphrased_summary = candidate
+                        limitations.append("Summary includes validated LLM paraphrase.")
+                    else:
+                        limitations.append(
+                            "LLM paraphrase failed validation (decision mismatch or length); "
+                            "preserved deterministic template."
+                        )
+                except Exception as p_err:
+                    logger.info("LLM paraphrase unavailable (%s); using template.", p_err)
+                    limitations.append(
+                        f"LLM paraphrase unavailable ({p_err}); "
+                        "fell back to deterministic template."
+                    )
+
             explanation_finding = Finding(
                 detector_name=self.agent_name,
                 detector_version=self.version,
@@ -191,9 +239,10 @@ class ExplanationAgent(BaseAgent):
                 category="explanation",
                 severity=RiskLevel.LOW,
                 confidence=1.0,
-                redacted_evidence=summary,
+                redacted_evidence=paraphrased_summary or summary,
                 metadata={
                     "summary": summary,
+                    "paraphrased_summary": paraphrased_summary,
                     "key_reasons": key_reasons,
                     "matched_rule_references": matched_rules,
                     "recommendation": recommendation,

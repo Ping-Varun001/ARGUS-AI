@@ -20,6 +20,7 @@ from argus_ai.agents.content_agent import ContentInspectionAgent
 from argus_ai.agents.contracts import AgentInput
 from argus_ai.agents.destination_trust import DestinationTrustAgent
 from argus_ai.agents.explanation import ExplanationAgent
+from argus_ai.agents.llm_agent import LLMAssistedAgent
 from argus_ai.agents.policy_evaluation import PolicyEvaluationAgent
 from argus_ai.agents.risk_assessment import RiskAssessmentAgent
 from argus_ai.core.decisions import AgentStatus
@@ -205,16 +206,18 @@ def create_default_agent_registry(
         agent_instance=risk_agent,
     )
 
-    # 6. LLM-Assisted Agent (Stage 3, optional - not_configured)
-    llm_agent = custom_overrides.get("llm_assisted_agent", None)
+    # 6. LLM-Assisted Agent (Stage 3, optional - core/configured in Phase 16)
+    llm_agent = (
+        custom_overrides["llm_assisted_agent"]
+        if "llm_assisted_agent" in custom_overrides
+        else LLMAssistedAgent()
+    )
     registry.register(
         name="llm_assisted_agent",
         stage=3,
         is_optional=True,
         agent_instance=llm_agent,
-        not_configured_reason=(
-            "LLM-assisted analysis agent is not configured (deferred to Phase 16)."
-        ),
+        not_configured_reason="LLM-assisted analysis agent is not configured.",
     )
 
     # 7. Explanation Agent (Stage 5, core - runs post-decision)

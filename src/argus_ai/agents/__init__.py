@@ -13,6 +13,7 @@ from argus_ai.agents.content_agent import DEFAULT_MAX_FINDINGS_PER_EVENT, Conten
 from argus_ai.agents.contracts import AgentInput
 from argus_ai.agents.destination_trust import DestinationTrustAgent, normalize_host
 from argus_ai.agents.explanation import ExplanationAgent
+from argus_ai.agents.llm_agent import LLMAssistedAgent, LLMSemanticResult
 from argus_ai.agents.policy_evaluation import PolicyEvaluationAgent
 from argus_ai.agents.risk_assessment import RiskAssessmentAgent
 
@@ -24,6 +25,8 @@ __all__ = [
     "ContentInspectionAgent",
     "DestinationTrustAgent",
     "ExplanationAgent",
+    "LLMAssistedAgent",
+    "LLMSemanticResult",
     "PolicyEvaluationAgent",
     "RiskAssessmentAgent",
     "SIG_BLOCKED_ATTEMPTS",

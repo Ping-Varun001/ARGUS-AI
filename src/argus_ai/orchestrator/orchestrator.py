@@ -244,9 +244,42 @@ class AnalysisOrchestrator:
             timeout_seconds=timeout_budget,
         )
 
+        # 1. Optional LLM agent (runs on stage 1 & 2 findings)
+        llm_agent = self.registry.get_agent("llm_assisted_agent")
+        try:
+            raw_llm_res = llm_agent.execute(stage3_input)
+        except Exception as err:
+            raw_llm_res = AgentResult(
+                agent_name="llm_assisted_agent",
+                status=AgentStatus.FAILED,
+                schema_version="1.0.0",
+                latency_ms=0.0,
+                findings=[],
+                reason_codes=["AGENT_LLM_EXCEPTION"],
+                limitations=[f"LLM agent execution failed: {err}"],
+                error_code="LLM_AGENT_ERROR",
+            )
+        llm_res = self._safe_validate_agent_result(raw_llm_res, "llm_assisted_agent")
+        agent_results_map["llm_assisted_agent"] = llm_res
+
+        semantic_findings = [
+            f for f in llm_res.findings if f.category == "semantic_classification"
+        ]
+        risk_input_findings = (
+            stage3_findings + semantic_findings if semantic_findings else stage3_findings
+        )
+        risk_input = AgentInput(
+            event_id=event.event_id,
+            correlation_id=correlation_id,
+            normalized_event=event,
+            relevant_prior_findings=risk_input_findings,
+            policy_version=policy_ver,
+            timeout_seconds=timeout_budget,
+        )
+
         risk_agent = self.registry.get_agent("risk_assessment_agent")
         try:
-            raw_risk_res = risk_agent.execute(stage3_input)
+            raw_risk_res = risk_agent.execute(risk_input)
         except Exception as err:
             raw_risk_res = AgentResult(
                 agent_name="risk_assessment_agent",
@@ -264,12 +297,6 @@ class AnalysisOrchestrator:
 
         if risk_res.status in (AgentStatus.FAILED, AgentStatus.TIMED_OUT):
             analysis_complete = False
-
-        # Optional LLM agent
-        llm_agent = self.registry.get_agent("llm_assisted_agent")
-        raw_llm_res = llm_agent.execute(stage3_input)
-        llm_res = self._safe_validate_agent_result(raw_llm_res, "llm_assisted_agent")
-        agent_results_map["llm_assisted_agent"] = llm_res
 
         # Extract score and level from risk findings
         risk_score: float | None = None
