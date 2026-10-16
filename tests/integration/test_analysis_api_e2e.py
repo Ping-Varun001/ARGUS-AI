@@ -567,3 +567,36 @@ def test_api_response_makes_no_proxy_blocking_claims(client):
     assert data["policy_decision"] == "BLOCK"
     assert "enforcement_status" not in data
     assert "enforcement_action" not in data
+
+
+@pytest.mark.integration
+def test_api_get_policy_config_requires_admin_key(client, test_settings):
+    """16. Policy Rules Endpoint: Read-only policy config requires X-ARGUS-Admin-Key (D9)."""
+    # 1. Reject without admin key
+    resp_unauth = client.get("/api/v1/policy")
+    assert resp_unauth.status_code == 401
+
+    # 2. Accept with valid admin key
+    admin_headers = {"X-ARGUS-Admin-Key": test_settings.admin_api_key.get_secret_value()}
+    resp_auth = client.get("/api/v1/policy", headers=admin_headers)
+    assert resp_auth.status_code == 200
+    data = resp_auth.json()
+    assert "schema_version" in data
+    assert "rules" in data
+    assert "failure_policy" in data
+    assert "destination_categories" in data
+    assert len(data["rules"]) > 0
+
+
+@pytest.mark.integration
+def test_api_get_admin_status(client, test_settings):
+    """17. Admin Status Endpoint: Returns system readiness and registered agents."""
+    admin_headers = {"X-ARGUS-Admin-Key": test_settings.admin_api_key.get_secret_value()}
+    resp = client.get("/api/v1/admin/status", headers=admin_headers)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "operational"
+    assert data["registered_agents_count"] == 7
+    assert len(data["registered_agents"]) == 7
+    assert "timestamp_utc" in data
+

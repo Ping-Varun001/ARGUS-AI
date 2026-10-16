@@ -156,6 +156,17 @@
 - **Zero Raw Payloads by Default**: Unless `ARGUS_LLM_RAW_PAYLOAD_OPT_IN` is explicitly set to true, only minimal redacted snippets (all secrets, tokens, and PII masked) capped at 500 characters are provided to the provider.
 - **No External Network Calls in Automated Tests**: All unit and integration test suites run 100% offline using `MockLLMProvider`, ensuring complete test independence, zero API costs, and zero external dependencies.
 
+---
+
+## Phase 17 Limitations
+- **Read-Only Dashboard**: In Phase 17, the dashboard is strictly read-only. Policy configuration editing, custom rule creation, and emergency overrides are explicitly deferred to Phase 18 (Policy Management & Admin Safety).
+- **Zero Raw Payloads or Transmitted Files**: The dashboard does not render, preview, or download raw network request/response bodies or uploaded files. Stored database fields contain only metadata, structured agent findings, and pre-redacted evidence snippets.
+- **Client-Side Defense-in-Depth Sanitization**: While the ARGUS backend guarantees zero raw content or unredacted secrets in database rows, the frontend applies an additional client-side regex mask (`SafeText`) against sensitive patterns (`AKIA...`, `Bearer...`, token/password parameters) before DOM insertion.
+- **Visual Separation of Decision vs. Observed Enforcement**: The dashboard prominently distinguishes between the computed policy decision (`policy_decision`) and the independent observed network enforcement (`enforcement_status`). A decision of `BLOCK` or `ALLOW` is **never presented or treated as proof of enforcement** without verifying the proxy enforcement and destination receipt state.
+- **No Secrets in Frontend Distribution**: Credentials (`VITE_ADMIN_API_KEY`) and endpoints (`VITE_API_BASE_URL`) are loaded exclusively from browser environment variables (`.env`) or reverse-proxy headers; zero private keys, passwords, or database connection strings are compiled into the static distribution bundle.
+- **Isolated Synthetic Fixtures for Tests**: Normal production mode reads exclusively from real live backend APIs (`/api/v1/events`, `/api/v1/policy`, `/api/v1/admin/status`). Synthetic mock fixtures are strictly isolated within automated test files (`src/test/fixtures.ts`) and never injected into standard application builds.
+
+
 
 
 
