@@ -147,3 +147,25 @@ class RetentionPurgeResponse(BaseModel):
     status: str = "purged"
     deleted_count: int
     retention_days: int
+
+
+class BehaviorSummaryResponse(BaseModel):
+    """Auditable session-level behavioral aggregate summary (Phase 15).
+
+    Restricted strictly to authorized administrators.
+    Never exposes raw payload content.
+    """
+
+    session_id: str
+    window_seconds: int
+    window_start_utc: str
+    window_end_utc: str
+    total_window_events: int
+    total_history_events: int
+    sensitive_events_count: int
+    blocked_events_count: int
+    restricted_dest_count: int
+    min_events_required: int
+    is_sufficient_history: bool
+    active_signals: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)

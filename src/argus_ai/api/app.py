@@ -19,8 +19,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from argus_ai.agents.behavior_agent import (
+    SIG_BLOCKED_ATTEMPTS,
+    SIG_FREQ_DEVIATION,
+    SIG_RESTRICTED_DEST,
+    SIG_SENSITIVE_ATTEMPTS,
+    validate_pseudonymous_session_id,
+)
 from argus_ai.api.schemas import (
     AgentRunDetail,
+    BehaviorSummaryResponse,
     EnforcementResultDetail,
     EventDetailResponse,
     EventQueryResponse,
@@ -496,6 +504,84 @@ def create_analysis_app(
         """Import legacy Phase 11 JSONL records into audit database without losing correlation."""
         count = audit.import_enforcement_jsonl()
         return {"status": "imported", "count": count}
+
+    @app.get(
+        "/api/v1/admin/behavior/{session_id}",
+        response_model=BehaviorSummaryResponse,
+        tags=["Administration"],
+        dependencies=[Depends(verify_admin_key)],
+    )
+    async def get_session_behavior(
+        session_id: str,
+        window_seconds: int = Query(default=3600, ge=60, le=86400),
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> BehaviorSummaryResponse:
+        """Query aggregated behavioral metrics for a session.
+
+        Restricted to administrators and audited.
+        """
+        is_valid, err_reason = validate_pseudonymous_session_id(session_id)
+        if not is_valid:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Invalid pseudonymous session ID ({err_reason}). "
+                    "Must be 8-64 characters and contain zero PII."
+                ),
+            )
+
+        # Mandatory audit trail for user/session history access
+        logger.info("AUDIT: Admin access to behavioral history for session_id='%s'", session_id)
+
+        repo = EventRepository(db, settings=cfg)
+        summary = repo.get_session_behavior_summary(
+            session_id=session_id,
+            window_seconds=window_seconds,
+            reference_time=datetime.now(UTC),
+        )
+
+        min_req = cfg.behavior_min_events_for_baseline
+        total_hist = summary["total_history_events"]
+        is_sufficient = total_hist >= min_req
+
+        active_signals: list[str] = []
+        limitations: list[str] = [
+            f"Deterministic aggregation over {window_seconds}s window.",
+            "Aggregated event metadata only; inspectable content excluded.",
+            "Restricted administrator access (audited).",
+        ]
+
+        if not is_sufficient:
+            limitations.append(
+                f"Insufficient historical events (observed {total_hist} < required {min_req}); "
+                "missing history is not treated as normal."
+            )
+        else:
+            if summary["sensitive_events_count"] >= cfg.behavior_sensitive_threshold:
+                active_signals.append(SIG_SENSITIVE_ATTEMPTS)
+            if summary["blocked_events_count"] >= cfg.behavior_blocked_threshold:
+                active_signals.append(SIG_BLOCKED_ATTEMPTS)
+            if summary["restricted_dest_count"] >= cfg.behavior_restricted_dest_threshold:
+                active_signals.append(SIG_RESTRICTED_DEST)
+            freq_thresh = cfg.behavior_baseline_rate_per_window * cfg.behavior_freq_deviation_factor
+            if summary["total_window_events"] >= freq_thresh:
+                active_signals.append(SIG_FREQ_DEVIATION)
+
+        return BehaviorSummaryResponse(
+            session_id=session_id,
+            window_seconds=window_seconds,
+            window_start_utc=summary["window_start_utc"],
+            window_end_utc=summary["window_end_utc"],
+            total_window_events=summary["total_window_events"],
+            total_history_events=total_hist,
+            sensitive_events_count=summary["sensitive_events_count"],
+            blocked_events_count=summary["blocked_events_count"],
+            restricted_dest_count=summary["restricted_dest_count"],
+            min_events_required=min_req,
+            is_sufficient_history=is_sufficient,
+            active_signals=active_signals,
+            limitations=limitations,
+        )
 
     return app
 

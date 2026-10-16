@@ -295,3 +295,34 @@ class DestinationCategoryModel(Base):
         index=True,
         nullable=False,
     )
+
+
+class BehaviorAggregateModel(Base):
+    """Aggregated historical session metrics for insider-risk and behavioral analysis (Phase 15).
+
+    Stores ONLY coarse event counters over a sliding time window.
+    Strictly lacks inspectable body, raw tokens, or surveillance data.
+    """
+
+    __tablename__ = "behavior_aggregates"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    session_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    window_start_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_end_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    total_events: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    sensitive_events_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    blocked_events_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    restricted_dest_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    aggregates_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+    updated_at_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    )
+
+    __table_args__ = (
+        Index("ix_behavior_aggregates_session_window", "session_id", "window_end_utc"),
+        Index("ix_behavior_aggregates_window_end_utc", "window_end_utc"),
+    )

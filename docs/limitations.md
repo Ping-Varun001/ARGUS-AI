@@ -135,7 +135,16 @@
 - **Allowlisted Query Sorting**: Dynamic sorting on `GET /api/v1/events` is restricted to five safe fields (`timestamp_utc`, `event_id`, `correlation_id`, `policy_decision`, `enforcement_status`). Arbitrary column sorting is refused with HTTP 422 to protect against SQL injection and denial-of-service query patterns.
 - **Test Mode Database Portability**: In test environments (`ARGUS_ENVIRONMENT=test`), database connections default to zero-dependency SQLite (`sqlite:///./data/test_audit.db`) with foreign key enforcement pragmas enabled. This preserves 100% offline and container-free testing. Production and development environments utilize PostgreSQL 16 via `docker-compose.yml`.
 - **Retention Purge Execution**: Retention cleanup (Owner Decision D7) operates via administrative invocation (`POST /api/v1/admin/purge` or `purge_expired_records(days=30)`). Continuous background cleanup cron daemons are deferred.
-- **No Dashboard UI Yet**: The React/TypeScript/Vite administrative dashboard is deferred to Phase 17. Phase 14 provides the complete data tier, migrations, persistence models, and authenticated REST query API.
+---
+
+## Phase 15 Limitations
+- **Deterministic Counter Aggregation Only**: Phase 15 calculates explainable signals based strictly on deterministic threshold counters over a sliding time window (default 1 hour). It makes **zero claims of machine-learning anomaly detection, Bayesian behavioral inference, or statistical intent classification**.
+- **No User Surveillance or Real-User Monitoring**: Phase 15 operates solely on authorized, synthetic or policy-approved pseudonymous session identifiers (`X-ARGUS-Session-ID`). It does not track, store, or infer the real identity, location, keystrokes, or unapproved device telemetry of human users. Identifiable strings (emails, IP addresses, SSNs) are strictly rejected by session pseudonymity validation.
+- **Cold Start & Missing History Honesty**: Sessions lacking sufficient historical depth (< 3 events) return `BEHAVIOR_INSUFFICIENT_HISTORY` with zero advisory signals. Missing history is **never assumed or claimed to be normal behavior**.
+- **Neutrality on Absent Session ID**: Requests without an authorized pseudonymous session ID leave the agent neutral (`AgentStatus.SKIPPED` with `BEHAVIOR_NO_SESSION_ID`), emitting zero findings and adding zero risk score contribution.
+- **Zero Raw Payload Inspection**: The Behavior / Insider-Risk Agent evaluates coarse event metadata, destination classifications, and policy outcomes only; it never receives, parses, or retains raw or decrypted payload bodies.
+- **Score Advisory Boundary & Mandatory Policy Precedence**: Behavioral signals affect risk scoring exclusively via documented rubric inputs (+10 to +20 points per signal, strictly capped at +30.0 total). Elevated risk scores alone **never cause network blocking (`BLOCK`)**; mandatory policy rules remain unconditionally authoritative.
+- **Restricted and Audited Access to Session History**: Access to session history via `GET /api/v1/admin/behavior/{session_id}` is restricted strictly to authenticated administrators (`X-ARGUS-Admin-Key`) and every query is logged with an auditable security entry.
 
 
 

@@ -66,6 +66,15 @@ INSPECTION_STATUS_WEIGHTS: dict[InspectionStatus, float] = {
     InspectionStatus.NOT_ATTEMPTED: 10.0,
 }
 
+# Behavioral signal weights and maximum cap (Phase 15, Owner Decision D10)
+BEHAVIOR_SIGNAL_WEIGHTS: dict[str, float] = {
+    "SIG-BEHAV-BLOCKED-ATTEMPTS": 20.0,
+    "SIG-BEHAV-SENSITIVE-ATTEMPTS": 15.0,
+    "SIG-BEHAV-RESTRICTED-DEST": 10.0,
+    "SIG-BEHAV-FREQ-DEVIATION": 10.0,
+}
+BEHAVIOR_SIGNALS_CAP: float = 30.0
+
 
 def score_to_risk_level(score: float, thresholds: RiskThresholdConfig) -> RiskLevel:
     """Map a continuous 0.0-100.0 score to a discrete RiskLevel tier."""
@@ -129,6 +138,7 @@ class RiskAssessmentAgent(BaseAgent):
                 "policy_match",
                 "risk_assessment",
                 "explanation",
+                "behavior_signal",
             ):
                 continue
 
@@ -180,6 +190,25 @@ class RiskAssessmentAgent(BaseAgent):
                 f"Payload body was not fully inspected (status: '{status.value}'); "
                 f"added +{insp_weight:.1f} blindspot risk factor."
             )
+
+        # 4. Evaluate behavioral signals (Phase 15, Owner Decision D10)
+        behavior_raw_sum = 0.0
+        behavior_signal_ids: list[str] = []
+        for f in prior_findings:
+            if f.category == "behavior_signal":
+                sig_id = f.rule_id or ""
+                weight = BEHAVIOR_SIGNAL_WEIGHTS.get(sig_id, 10.0)
+                behavior_raw_sum += weight
+                behavior_signal_ids.append(sig_id)
+
+        if behavior_raw_sum > 0.0:
+            effective_behavior_weight = min(behavior_raw_sum, BEHAVIOR_SIGNALS_CAP)
+            contributions["behavior_signals"] = effective_behavior_weight
+            if behavior_raw_sum > BEHAVIOR_SIGNALS_CAP:
+                limitations.append(
+                    f"Behavioral signals risk contribution capped at {BEHAVIOR_SIGNALS_CAP:.1f} "
+                    f"(raw: {behavior_raw_sum:.1f})."
+                )
 
         # Sum contributions and clamp strictly to [0.0, 100.0]
         raw_score = sum(contributions.values())
