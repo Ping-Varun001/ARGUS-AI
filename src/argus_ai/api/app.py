@@ -9,6 +9,7 @@ Exposes:
 - POST /api/v1/admin/import-enforcement-log: Imports JSONL enforcement log into database.
 """
 
+import json
 import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -17,6 +18,7 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from argus_ai.agents.behavior_agent import (
@@ -34,7 +36,13 @@ from argus_ai.api.schemas import (
     EventQueryResponse,
     EventSummaryResponse,
     FindingDetail,
+    PolicyActivateRequest,
+    PolicyAuditLogListResponse,
+    PolicyAuditLogResponse,
     PolicyDecisionDetail,
+    PolicyRollbackRequest,
+    PolicyValidationResponse,
+    PolicyVersionSummaryResponse,
     RetentionPurgeRequest,
     RetentionPurgeResponse,
 )
@@ -44,15 +52,34 @@ from argus_ai.core.policy_types import AnalysisRequest, AnalysisResponse
 from argus_ai.db.audit_service import AuditService
 from argus_ai.db.models import EventModel
 from argus_ai.db.repository import EventRepository
-from argus_ai.db.session import get_db_session, init_db
+from argus_ai.db.session import get_db_session, get_engine, init_db
 from argus_ai.logging_config import set_request_id_context
 from argus_ai.orchestrator.orchestrator import AnalysisOrchestrator
-from argus_ai.policy.loader import get_active_policy
-from argus_ai.policy.schema import PolicyConfig
+from argus_ai.policy.loader import (
+    PolicyLoadError,
+    get_active_policy,
+    load_policy_from_dict,
+    load_policy_from_json,
+)
+from argus_ai.policy.schema import (
+    MandatorySafeguardError,
+    PolicyConfig,
+    validate_mandatory_safeguards,
+)
 
 logger = logging.getLogger("argus_ai.api")
 API_KEY_HEADER = "X-ARGUS-API-Key"
 ADMIN_KEY_HEADER = "X-ARGUS-Admin-Key"
+ADMIN_ROLE_HEADER = "X-ARGUS-Admin-Role"
+ADMIN_ACTOR_HEADER = "X-ARGUS-Actor"
+
+
+class AdminIdentity(BaseModel):
+    """Authenticated administrator identity with role per D9 / Phase 18."""
+
+    authenticated: bool
+    role: str = "admin"  # "admin", "auditor", "viewer"
+    actor: str = "admin-user"
 
 
 def _model_to_summary(m: EventModel) -> EventSummaryResponse:
@@ -195,8 +222,31 @@ def create_analysis_app(
             try:
                 init_db()
                 logger.info("Initialized audit database tables.")
+                # Ensure baseline policy version is seeded if DB is empty
+                with Session(get_engine(cfg.database_url)) as session:
+                    repo = EventRepository(session, settings=cfg)
+                    active_ver = repo.get_active_policy_version()
+                    if active_ver is None:
+                        repo.create_policy_version(
+                            policy=pol,
+                            actor="system",
+                            role="admin",
+                            description="Baseline security policy (v1.0.0)",
+                        )
+                        repo.activate_policy_version(
+                            version_string=pol.policy_version,
+                            actor="system",
+                            role="admin",
+                            reason="System initialization: activating baseline policy",
+                        )
+                    else:
+                        db_pol = load_policy_from_json(
+                            active_ver.policy_yaml, enforce_safeguards=True
+                        )
+                        app_instance.state.policy = db_pol
+                        orch.set_policy(db_pol)
             except Exception as err:
-                logger.warning("Could not auto-initialize DB tables on startup: %s", err)
+                logger.warning("Could not auto-initialize DB tables or policy: %s", err)
         yield
         orch.shutdown()
 
@@ -224,15 +274,40 @@ def create_analysis_app(
 
     def verify_admin_key(
         x_argus_admin_key: str | None = Header(default=None, alias=ADMIN_KEY_HEADER),
-    ) -> str:
-        """Verify dedicated Admin API key per Owner Decision D9."""
+        x_argus_admin_role: str | None = Header(default=None, alias=ADMIN_ROLE_HEADER),
+        x_argus_actor: str | None = Header(default=None, alias=ADMIN_ACTOR_HEADER),
+    ) -> AdminIdentity:
+        """Verify dedicated Admin API key per Owner Decision D9 with multi-role support."""
         expected_key = cfg.admin_api_key.get_secret_value()
         if not x_argus_admin_key or x_argus_admin_key != expected_key:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Unauthorized: invalid or missing Admin API key.",
             )
-        return x_argus_admin_key
+        role = (x_argus_admin_role or "admin").strip().lower()
+        if role not in ("admin", "auditor", "viewer"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Invalid administrator role '{role}'. Permitted roles: admin, auditor, viewer."
+                ),
+            )
+        actor = (x_argus_actor or "admin-user").strip()
+        return AdminIdentity(authenticated=True, role=role, actor=actor)
+
+    def require_admin_mutation_role(
+        identity: Annotated[AdminIdentity, Depends(verify_admin_key)],
+    ) -> AdminIdentity:
+        """Enforce that mutations require the 'admin' role (rejects 'viewer' and 'auditor')."""
+        if identity.role != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Forbidden: role '{identity.role}' is not authorized to modify policies. "
+                    "Requires 'admin' role."
+                ),
+            )
+        return identity
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(
@@ -468,6 +543,10 @@ def create_analysis_app(
             )
         return _model_to_detail(record)
 
+    # =========================================================================
+    # Phase 18: Policy Management, Versioning, Explicit Activation & Audit
+    # =========================================================================
+
     @app.get(
         "/api/v1/policy",
         tags=["Policy"],
@@ -475,13 +554,342 @@ def create_analysis_app(
     )
     async def get_active_policy_config() -> dict[str, Any]:
         """Read-only view of active deterministic policy configuration."""
+        active_pol = app.state.policy
         return {
-            "schema_version": pol.schema_version,
-            "policy_version": pol.schema_version,
-            "rules": [r.model_dump() for r in pol.rules],
-            "failure_policy": pol.failure_policy.model_dump(),
-            "destination_categories": pol.destination_categories.model_dump(),
+            "schema_version": active_pol.schema_version,
+            "policy_version": getattr(active_pol, "policy_version", active_pol.schema_version),
+            "policy_id": active_pol.policy_id,
+            "description": active_pol.description,
+            "rules": [r.model_dump(mode="json") for r in active_pol.rules],
+            "failure_policy": active_pol.failure_policy.model_dump(mode="json"),
+            "destination_categories": active_pol.destination_categories.model_dump(mode="json"),
+            "inspection_policy": active_pol.inspection_policy.model_dump(mode="json"),
+            "precedence_table": active_pol.precedence_table.model_dump(mode="json"),
+            "risk_thresholds": active_pol.risk_thresholds.model_dump(mode="json"),
+            "is_active": True,
+            "created_by": getattr(active_pol, "created_by", "system"),
+            "created_at": getattr(active_pol, "created_at", datetime.now(UTC)).isoformat()
+            if isinstance(getattr(active_pol, "created_at", None), datetime)
+            else str(getattr(active_pol, "created_at", "")),
         }
+
+    @app.get(
+        "/api/v1/policy/versions",
+        tags=["Policy"],
+        dependencies=[Depends(verify_admin_key)],
+        response_model=list[PolicyVersionSummaryResponse],
+    )
+    async def list_policy_versions(
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> list[PolicyVersionSummaryResponse]:
+        """List all stored policy versions and their activation status."""
+        if db is not None:
+            repo = EventRepository(db, settings=cfg)
+            versions = repo.list_policy_versions()
+            return [
+                PolicyVersionSummaryResponse(
+                    version_string=v.version_string,
+                    is_active=v.is_active,
+                    description=v.description,
+                    created_by=v.created_by,
+                    created_at_utc=v.created_at.isoformat(),
+                    activated_at_utc=v.activated_at.isoformat() if v.activated_at else None,
+                )
+                for v in versions
+            ]
+
+        # In-memory fallback
+        cur = app.state.policy
+        return [
+            PolicyVersionSummaryResponse(
+                version_string=getattr(cur, "policy_version", "1.0.0"),
+                is_active=True,
+                description=cur.description,
+                created_by=getattr(cur, "created_by", "system"),
+                created_at_utc=getattr(cur, "created_at", datetime.now(UTC)).isoformat(),
+                activated_at_utc=datetime.now(UTC).isoformat(),
+            )
+        ]
+
+    @app.get(
+        "/api/v1/policy/versions/{version_string}",
+        tags=["Policy"],
+        dependencies=[Depends(verify_admin_key)],
+    )
+    async def get_policy_version_detail(
+        version_string: str,
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> dict[str, Any]:
+        """Retrieve full validated policy configuration for a specific version."""
+        if db is not None:
+            repo = EventRepository(db, settings=cfg)
+            v = repo.get_policy_version(version_string)
+            if not v:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Policy version '{version_string}' not found.",
+                )
+            parsed = load_policy_from_json(v.policy_yaml, enforce_safeguards=False)
+            data = parsed.model_dump(mode="json")
+            data["is_active"] = v.is_active
+            data["created_at"] = v.created_at.isoformat()
+            data["activated_at"] = v.activated_at.isoformat() if v.activated_at else None
+            return data
+
+        cur = app.state.policy
+        if getattr(cur, "policy_version", "1.0.0") == version_string:
+            data = cur.model_dump(mode="json")
+            data["is_active"] = True
+            return data
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Policy version '{version_string}' not found.",
+        )
+
+    @app.post(
+        "/api/v1/policy/versions",
+        tags=["Policy"],
+        status_code=status.HTTP_201_CREATED,
+    )
+    async def create_policy_version(
+        raw_policy: dict[str, Any],
+        identity: Annotated[AdminIdentity, Depends(require_admin_mutation_role)],
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> dict[str, Any]:
+        """Create and draft a new policy version (is_active=False).
+
+        Enforces:
+        - Server-side authorization (admin role required).
+        - Mandatory safeguards validation.
+        - Declarative rules and condition operators only.
+        - Immutable audit entry.
+        """
+        try:
+            new_policy = load_policy_from_dict(raw_policy, enforce_safeguards=True)
+        except (PolicyLoadError, MandatorySafeguardError, ValueError) as err:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Policy validation failed: {err}",
+            ) from err
+
+        if db is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Database is not enabled; policy versions cannot be persisted.",
+            )
+
+        repo = EventRepository(db, settings=cfg)
+        existing = repo.get_policy_version(new_policy.policy_version)
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Policy version '{new_policy.policy_version}' already exists. "
+                    "Version strings must be unique."
+                ),
+            )
+
+        v_model = repo.create_policy_version(
+            policy=new_policy,
+            actor=identity.actor,
+            role=identity.role,
+            description=new_policy.description,
+        )
+        return {
+            "status": "created",
+            "version_string": v_model.version_string,
+            "is_active": False,
+            "created_by": v_model.created_by,
+            "created_at_utc": v_model.created_at.isoformat(),
+        }
+
+    @app.post(
+        "/api/v1/policy/versions/{version_string}/activate",
+        tags=["Policy"],
+    )
+    async def activate_policy_version(
+        version_string: str,
+        request_body: PolicyActivateRequest,
+        identity: Annotated[AdminIdentity, Depends(require_admin_mutation_role)],
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> dict[str, Any]:
+        """Explicitly activate a policy version into the live runtime gateway.
+
+        Enforces:
+        - Server-side authorization (admin role required).
+        - Mandatory safeguards check before activation.
+        - Immutable audit entry with before/after version, reason, and diff.
+        - Hot-swap of runtime gateway policy.
+        """
+        if db is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Database is not enabled; cannot activate policy.",
+            )
+
+        repo = EventRepository(db, settings=cfg)
+        v = repo.get_policy_version(version_string)
+        if not v:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Policy version '{version_string}' not found.",
+            )
+
+        actor_name = request_body.actor or identity.actor
+        try:
+            target_model, target_policy, audit_entry = repo.activate_policy_version(
+                version_string=version_string,
+                actor=actor_name,
+                role=identity.role,
+                reason=request_body.reason,
+            )
+        except (MandatorySafeguardError, PolicyLoadError) as err:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Cannot activate policy: mandatory safeguards violated: {err}",
+            ) from err
+
+        # Hot-swap runtime orchestrator and app state policy
+        app.state.policy = target_policy
+        orch.set_policy(target_policy)
+
+        return {
+            "status": "activated",
+            "version_string": target_model.version_string,
+            "is_active": True,
+            "activated_at_utc": target_model.activated_at.isoformat()
+            if target_model.activated_at
+            else None,
+            "audit_id": audit_entry.id,
+            "diff_summary": json.loads(audit_entry.diff_summary),
+        }
+
+    @app.post(
+        "/api/v1/policy/rollback",
+        tags=["Policy"],
+    )
+    async def rollback_policy(
+        request_body: PolicyRollbackRequest,
+        identity: Annotated[AdminIdentity, Depends(require_admin_mutation_role)],
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> dict[str, Any]:
+        """Rollback active policy to an earlier version with immutable audit entry."""
+        if db is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Database is not enabled; cannot rollback policy.",
+            )
+
+        repo = EventRepository(db, settings=cfg)
+        v = repo.get_policy_version(request_body.target_version)
+        if not v:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=(
+                    f"Target policy version '{request_body.target_version}' not found for rollback."
+                ),
+            )
+
+        actor_name = request_body.actor or identity.actor
+        try:
+            target_model, target_policy, audit_entry = repo.rollback_policy(
+                target_version=request_body.target_version,
+                actor=actor_name,
+                role=identity.role,
+                reason=request_body.reason,
+            )
+        except (MandatorySafeguardError, PolicyLoadError) as err:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Cannot rollback policy: mandatory safeguards violated: {err}",
+            ) from err
+
+        # Hot-swap runtime orchestrator and app state policy
+        app.state.policy = target_policy
+        orch.set_policy(target_policy)
+
+        return {
+            "status": "rolled_back",
+            "version_string": target_model.version_string,
+            "is_active": True,
+            "activated_at_utc": target_model.activated_at.isoformat()
+            if target_model.activated_at
+            else None,
+            "audit_id": audit_entry.id,
+            "diff_summary": json.loads(audit_entry.diff_summary),
+        }
+
+    @app.get(
+        "/api/v1/policy/audit",
+        tags=["Policy"],
+        dependencies=[Depends(verify_admin_key)],
+        response_model=PolicyAuditLogListResponse,
+    )
+    async def get_policy_audit_logs(
+        limit: int = Query(default=50, ge=1, le=100),
+        offset: int = Query(default=0, ge=0),
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> PolicyAuditLogListResponse:
+        """Retrieve paginated immutable audit logs of policy activations, edits, and rollbacks."""
+        if db is not None:
+            repo = EventRepository(db, settings=cfg)
+            items, total = repo.get_policy_audit_logs(limit=limit, offset=offset)
+            entries = []
+            for item in items:
+                try:
+                    diff_data = json.loads(item.diff_summary)
+                except Exception:
+                    diff_data = {"raw": item.diff_summary}
+                entries.append(
+                    PolicyAuditLogResponse(
+                        id=item.id,
+                        action=item.action,
+                        actor=item.actor,
+                        role=item.role,
+                        timestamp_utc=item.timestamp_utc.isoformat(),
+                        before_version=item.before_version,
+                        after_version=item.after_version,
+                        diff_summary=diff_data,
+                        reason=item.reason,
+                    )
+                )
+            return PolicyAuditLogListResponse(items=entries, total=total)
+
+        return PolicyAuditLogListResponse(items=[], total=0)
+
+    @app.post(
+        "/api/v1/policy/validate",
+        tags=["Policy"],
+        dependencies=[Depends(verify_admin_key)],
+        response_model=PolicyValidationResponse,
+    )
+    async def validate_policy_candidate(
+        candidate: dict[str, Any],
+    ) -> PolicyValidationResponse:
+        """Dry-run validate a candidate policy schema and mandatory safeguards."""
+        try:
+            parsed = load_policy_from_dict(candidate, enforce_safeguards=False)
+        except Exception as err:
+            return PolicyValidationResponse(
+                valid=False,
+                safeguards_intact=False,
+                issues=[f"Schema validation error: {err}"],
+            )
+
+        try:
+            validate_mandatory_safeguards(parsed)
+        except MandatorySafeguardError as err:
+            return PolicyValidationResponse(
+                valid=True,
+                safeguards_intact=False,
+                issues=[f"Mandatory safeguard violation: {err}"],
+            )
+
+        return PolicyValidationResponse(
+            valid=True,
+            safeguards_intact=True,
+            issues=[],
+        )
 
     @app.get(
         "/api/v1/admin/status",

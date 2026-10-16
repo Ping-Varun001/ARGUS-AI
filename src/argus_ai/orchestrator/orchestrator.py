@@ -58,6 +58,22 @@ class AnalysisOrchestrator:
         # Dedicated thread pool for Stage 1 concurrent execution
         self._stage1_executor = ThreadPoolExecutor(max_workers=3, thread_name_prefix="orch-stage1")
 
+    def set_policy(self, policy: PolicyConfig) -> None:
+        """Update active policy in orchestrator, decision engine, and policy-dependent agents."""
+        self.policy = policy
+        self.decision_engine.policy = policy
+        pol_agent = self.registry.get_agent("policy_evaluation_agent")
+        if pol_agent is not None and hasattr(pol_agent, "policy"):
+            pol_agent.policy = policy
+        dest_agent = self.registry.get_agent("destination_trust_agent")
+        if dest_agent is not None and hasattr(dest_agent, "categories"):
+            dest_agent.categories = policy.destination_categories
+        logger.info(
+            "Orchestrator policy updated to version '%s' (policy_id='%s')",
+            policy.policy_version,
+            policy.policy_id,
+        )
+
     def _safe_validate_agent_result(self, raw_result: Any, agent_name: str) -> AgentResult:
         """Validate agent output against schema and enforce configured bounds."""
         max_findings = self.settings.max_agent_findings
@@ -113,7 +129,7 @@ class AnalysisOrchestrator:
         start_time = time.perf_counter()
         correlation_id = event.correlation_id or event.event_id
         timeout_budget = self.settings.per_agent_timeout_seconds
-        policy_ver = self.policy.schema_version
+        policy_ver = getattr(self.policy, "policy_version", self.policy.schema_version)
 
         analysis_complete = True
         agent_results_map: dict[str, AgentResult] = {}
@@ -397,7 +413,7 @@ class AnalysisOrchestrator:
             inspection_status=event.inspection_status,
             analysis_complete=analysis_complete,
             explanation=explanation_text,
-            policy_version=self.policy.schema_version,
+            policy_version=getattr(self.policy, "policy_version", self.policy.schema_version),
             detector_version="1.0.0",
             scoring_version="1.0.0",
             analysis_latency_ms=elapsed_ms,

@@ -12,6 +12,7 @@ from argus_ai.db.models import (
     EnforcementResultModel,
     EventModel,
     FindingModel,
+    PolicyAuditLogModel,
     PolicyDecisionModel,
     PolicyVersionModel,
 )
@@ -26,6 +27,7 @@ __all__ = [
     "PolicyDecisionModel",
     "EnforcementResultModel",
     "PolicyVersionModel",
+    "PolicyAuditLogModel",
     "DestinationCategoryModel",
     "BehaviorAggregateModel",
     "EventRepository",

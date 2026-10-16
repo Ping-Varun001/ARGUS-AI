@@ -169,3 +169,64 @@ class BehaviorSummaryResponse(BaseModel):
     is_sufficient_history: bool
     active_signals: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
+
+
+# =============================================================================
+# Phase 18: Policy Management & Admin Safety Schemas
+# =============================================================================
+
+
+class PolicyVersionSummaryResponse(BaseModel):
+    """Summary of a stored policy version."""
+
+    version_string: str
+    is_active: bool
+    description: str | None = None
+    created_by: str
+    created_at_utc: str
+    activated_at_utc: str | None = None
+
+
+class PolicyActivateRequest(BaseModel):
+    """Request payload to activate a policy version."""
+
+    reason: str = Field(min_length=3, max_length=512, description="Reason for policy activation.")
+    actor: str | None = Field(default=None, description="Optional actor identifier.")
+
+
+class PolicyRollbackRequest(BaseModel):
+    """Request payload to rollback to a policy version."""
+
+    target_version: str = Field(description="Target version string to activate.")
+    reason: str = Field(min_length=3, max_length=512, description="Reason for rollback.")
+    actor: str | None = Field(default=None, description="Optional actor identifier.")
+
+
+class PolicyAuditLogResponse(BaseModel):
+    """Immutable policy lifecycle audit entry."""
+
+    id: str
+    action: str
+    actor: str
+    role: str
+    timestamp_utc: str
+    before_version: str | None = None
+    after_version: str
+    diff_summary: dict[str, Any]
+    reason: str
+
+
+class PolicyAuditLogListResponse(BaseModel):
+    """Paginated list of immutable policy audit logs."""
+
+    items: list[PolicyAuditLogResponse]
+    total: int
+
+
+class PolicyValidationResponse(BaseModel):
+    """Outcome of a dry-run policy validation."""
+
+    valid: bool
+    safeguards_intact: bool
+    issues: list[str] = Field(default_factory=list)
+

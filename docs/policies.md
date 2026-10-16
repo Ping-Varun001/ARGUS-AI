@@ -200,4 +200,55 @@ When traffic is uninspected or partially inspected, policy decisions follow the 
 - **`UNKNOWN` + `metadata_only`**: `ESCALATE` (`escalated` before upstream).
 - Full specification in `docs/supported_traffic.md`.
 
+---
+
+## 9. Policy Management, Versioning, and Admin Safety (Phase 18, Owner Decisions D9 & D10)
+
+Phase 18 extends the Phase 4 declarative policy schema with versioning, strict validation, safe diffing, multi-role authorization, an explicit activation workflow, and immutable audit logs:
+
+### 1. Declarative Condition Model and Code Injection Defenses
+- **Schema Extension**: The policy schema is extended (not redefined) by adding `policy_version`, `created_by`, `created_at`, `is_active`, and `parent_version` to `PolicyConfig`.
+- **Declarative Operators Only**: Individual policy rules support only explicit, declarative operators:
+  - `equals`: Exact equality on scalar attributes.
+  - `in`: Membership checks in predefined string lists.
+  - `contains`: Substring matching within path or content metadata.
+  - `gte`: Numerical threshold comparisons.
+- **Dynamic Execution Rejection**: Unknown operators, malformed expressions, and any dynamic code evaluation patterns (`exec`, `eval`, `import`, `__`, `lambda`, `subprocess`, `<script>`, `{{`, `}}`, `;`) are strictly rejected with HTTP 422 Unprocessable Entity during schema loading and validation.
+- **Rule ID Hygiene**: Rule identifiers are constrained to alphanumeric characters, dashes, dots, and underscores (`^[A-Za-z0-9._-]+$`).
+
+### 2. Mandatory Safeguards and Self-Lockout Prevention
+Candidate policies cannot silently weaken or remove ARGUS core safety controls:
+1. **Synthetic Secret Safeguard**: A mandatory `BLOCK` rule for `category="synthetic_secret"` or detector match must always remain active.
+2. **Prohibited Destination Safeguard**: A mandatory `BLOCK` rule for `prohibited` destinations must always remain active.
+3. **Inspection Matrix Safeguard**: Prohibited destinations must evaluate to `BLOCK` under ALL eight inspection statuses; mapping prohibited destinations to `ALLOW`, `WARN`, or `ESCALATE` is strictly rejected.
+4. **Self-Lockout Prevention**: Loopback addresses (`localhost`, `127.0.0.1`) cannot be added to `deny_list`.
+5. **Fail-Closed Outage Safety**: Failure policy outage decision cannot be weakened to `ALLOW`.
+
+### 3. Server-Side Multi-Role Authorization (D9 Mechanism & D10 Approval)
+Authorization is strictly enforced server-side on every API endpoint:
+- **Mutation Operations (`admin` role required)**:
+  - `POST /api/v1/policy/versions`: Create new draft version (`is_active=False`).
+  - `POST /api/v1/policy/versions/{version_string}/activate`: Explicitly activate a policy version.
+  - `POST /api/v1/policy/rollback`: Rollback to a previously activated policy version.
+  - Non-admin roles (`viewer`, `auditor`) or missing admin keys receive `HTTP 403 Forbidden` or `HTTP 401 Unauthorized`.
+- **Read Operations (`admin`, `viewer`, `auditor` permitted)**:
+  - `GET /api/v1/policy`: View active live configuration.
+  - `GET /api/v1/policy/versions`: List all stored versions.
+  - `GET /api/v1/policy/versions/{version_string}`: View detailed configuration.
+  - `GET /api/v1/policy/audit`: View paginated immutable audit logs.
+  - `POST /api/v1/policy/validate`: Dry-run validation of policy candidates.
+
+### 4. Explicit Activation Workflow and Runtime Hot-Swap
+1. **Draft Stage**: Policies are submitted to `/api/v1/policy/versions`. They are validated for syntax and mandatory safeguards, assigned a unique version string, and stored as inactive (`is_active=False`).
+2. **Explicit Activation**: An authorized admin calls `POST /api/v1/policy/versions/{version_string}/activate` with a mandatory explanation `reason` (minimum 3 characters).
+3. **Runtime Hot-Swap**: The database transaction sets `is_active=True` on the target version, deactivates all others, records an audit log entry, and immediately updates the live in-memory orchestrator and decision engine without restarting the gateway.
+4. **Decision Attribution**: Every event analyzed by `/api/v1/analyze` records the exact `policy_version` used to render the decision in its response and audit database row.
+
+### 5. Immutable Policy Audit Log (`policy_audit_logs`)
+All administrative policy actions generate an immutable audit entry:
+- **Tracked Actions**: `initial_seed`, `create_draft`, `activate`, `rollback`.
+- **Audit Columns**: `id`, `action`, `actor`, `role`, `timestamp_utc`, `before_version`, `after_version`, `diff_summary`, `reason`.
+- **Safe Structural Diffing**: Computes rule differences (added, removed, modified) and destination changes between versions. Transient content or secrets are never stored.
+
+
 

@@ -11,28 +11,42 @@ from typing import Any
 from pydantic import ValidationError
 
 from argus_ai.policy.defaults import create_default_policy
-from argus_ai.policy.schema import PolicyConfig
+from argus_ai.policy.schema import (
+    MandatorySafeguardError,
+    PolicyConfig,
+    validate_mandatory_safeguards,
+)
 
 
 class PolicyLoadError(ValueError):
     """Raised when a policy configuration fails syntax, schema, or invariant validation."""
 
 
-def load_policy_from_dict(data: dict[str, Any]) -> PolicyConfig:
+def load_policy_from_dict(
+    data: dict[str, Any], enforce_safeguards: bool = True
+) -> PolicyConfig:
     """Validate and instantiate a PolicyConfig from a dictionary."""
     try:
-        return PolicyConfig.model_validate(data)
+        policy = PolicyConfig.model_validate(data)
     except ValidationError as err:
         raise PolicyLoadError(f"Policy configuration validation failed: {err}") from err
+    if enforce_safeguards:
+        try:
+            validate_mandatory_safeguards(policy)
+        except MandatorySafeguardError as err:
+            raise PolicyLoadError(f"Policy mandatory safeguard failure: {err}") from err
+    return policy
 
 
-def load_policy_from_json(json_content: str) -> PolicyConfig:
+def load_policy_from_json(
+    json_content: str, enforce_safeguards: bool = True
+) -> PolicyConfig:
     """Validate and instantiate a PolicyConfig from raw JSON text."""
     try:
         data = json.loads(json_content)
     except json.JSONDecodeError as err:
         raise PolicyLoadError(f"Invalid JSON syntax in policy configuration: {err}") from err
-    return load_policy_from_dict(data)
+    return load_policy_from_dict(data, enforce_safeguards=enforce_safeguards)
 
 
 def load_policy_from_file(file_path: Path | str) -> PolicyConfig:

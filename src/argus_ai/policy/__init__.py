@@ -20,10 +20,13 @@ from argus_ai.policy.schema import (
     DestinationCategories,
     FailurePolicyConfig,
     InspectionPolicyMatrix,
+    MandatorySafeguardError,
     PolicyConfig,
     PolicyRule,
     RiskThresholdConfig,
     RuleType,
+    compute_policy_diff,
+    validate_mandatory_safeguards,
 )
 
 __all__ = [
@@ -31,11 +34,13 @@ __all__ = [
     "DestinationCategories",
     "FailurePolicyConfig",
     "InspectionPolicyMatrix",
+    "MandatorySafeguardError",
     "PolicyConfig",
     "PolicyLoadError",
     "PolicyRule",
     "RiskThresholdConfig",
     "RuleType",
+    "compute_policy_diff",
     "create_balanced_inspection_matrix",
     "create_default_policy",
     "get_active_policy",
@@ -46,4 +51,5 @@ __all__ = [
     "load_policy_from_file",
     "load_policy_from_json",
     "save_policy_to_file",
+    "validate_mandatory_safeguards",
 ]

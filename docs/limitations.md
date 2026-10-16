@@ -166,6 +166,17 @@
 - **No Secrets in Frontend Distribution**: Credentials (`VITE_ADMIN_API_KEY`) and endpoints (`VITE_API_BASE_URL`) are loaded exclusively from browser environment variables (`.env`) or reverse-proxy headers; zero private keys, passwords, or database connection strings are compiled into the static distribution bundle.
 - **Isolated Synthetic Fixtures for Tests**: Normal production mode reads exclusively from real live backend APIs (`/api/v1/events`, `/api/v1/policy`, `/api/v1/admin/status`). Synthetic mock fixtures are strictly isolated within automated test files (`src/test/fixtures.ts`) and never injected into standard application builds.
 
+---
+
+## Phase 18 Limitations
+- **No Dynamic Code or Expression Execution**: Policy rules support exclusively declarative conditions (`equals`, `in`, `contains`, `gte`). Arbitrary code execution, shell commands, regex substitutions, and runtime expression evaluation (`eval`, `exec`, `subprocess`) are strictly prohibited and rejected by design during validation.
+- **Inviolable Mandatory Safeguards**: Mandatory safeguards (synthetic secret blocking, prohibited destination blocking, inspection matrix integrity, self-lockout prevention on loopback addresses, fail-closed outage safety) cannot be disabled, removed, or weakened by any administrator regardless of privilege.
+- **No In-Place Unversioned Mutations**: Active policies cannot be mutated in-place. All changes require creating a versioned draft (`is_active=False`), validating safeguards, and performing an explicit activation workflow with an auditable reason.
+- **Rollback Requires Pre-Existing Target Version**: Policy rollbacks can only restore existing, previously validated version strings stored in the database. Rollbacks cannot synthesize new configurations or bypass mandatory safeguard verification.
+- **Immutable Policy Audit Logs**: Policy audit entries (`policy_audit_logs`) are append-only and cannot be modified, overwritten, or deleted via the API.
+- **Server-Side Authorization Boundary**: Authorization is enforced strictly on the server (`X-ARGUS-Admin-Role: admin` required for mutations; `viewer` and `auditor` restricted to read-only). UI hiding is never treated as authorization.
+
+
 
 
 
