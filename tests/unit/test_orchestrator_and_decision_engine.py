@@ -486,7 +486,7 @@ def test_fixed_agent_registry_count_and_optional_agents():
     ]
     assert names == expected_names
 
-    # Test optional agents return SKIPPED with AGENT_NOT_CONFIGURED
+    # Test optional agents return SKIPPED when unconfigured or missing session
     behavior_reg = registry.get_agent("behavior_risk_agent")
     assert behavior_reg.is_optional is True
     dummy_input = AgentInput(
@@ -496,7 +496,16 @@ def test_fixed_agent_registry_count_and_optional_agents():
     )
     b_res = behavior_reg.execute(dummy_input)
     assert b_res.status == AgentStatus.SKIPPED
-    assert "AGENT_NOT_CONFIGURED" in b_res.reason_codes
+    assert (
+        "AGENT_NOT_CONFIGURED" in b_res.reason_codes
+        or "BEHAVIOR_NO_SESSION_ID" in b_res.reason_codes
+    )
+
+    # Test explicit override to None still gives AGENT_NOT_CONFIGURED
+    unconfigured_reg = create_default_agent_registry(overrides={"behavior_risk_agent": None})
+    b_unconfigured_res = unconfigured_reg.get_agent("behavior_risk_agent").execute(dummy_input)
+    assert b_unconfigured_res.status == AgentStatus.SKIPPED
+    assert "AGENT_NOT_CONFIGURED" in b_unconfigured_res.reason_codes
 
     llm_reg = registry.get_agent("llm_assisted_agent")
     assert llm_reg.is_optional is True

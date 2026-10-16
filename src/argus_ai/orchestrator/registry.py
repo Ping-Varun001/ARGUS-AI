@@ -15,6 +15,7 @@ import logging
 from dataclasses import dataclass
 
 from argus_ai.agents.base import BaseAgent
+from argus_ai.agents.behavior_agent import BehaviorRiskAgent
 from argus_ai.agents.content_agent import ContentInspectionAgent
 from argus_ai.agents.contracts import AgentInput
 from argus_ai.agents.destination_trust import DestinationTrustAgent
@@ -162,15 +163,19 @@ def create_default_agent_registry(
         agent_instance=dest_agent,
     )
 
-    # 3. Behavior Risk Agent (Stage 1, optional - not_configured)
-    behavior_agent = custom_overrides.get("behavior_risk_agent", None)
+    # 3. Behavior Risk Agent (Stage 1, core/configured in Phase 15)
+    behavior_agent = (
+        custom_overrides["behavior_risk_agent"]
+        if "behavior_risk_agent" in custom_overrides
+        else BehaviorRiskAgent()
+    )
     registry.register(
         name="behavior_risk_agent",
         stage=1,
         is_optional=True,
         agent_instance=behavior_agent,
         not_configured_reason=(
-            "Behavior risk analysis agent is not configured (deferred to Phase 15)."
+            "Behavior risk analysis agent is not configured."
         ),
     )
 

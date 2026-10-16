@@ -466,7 +466,10 @@ def test_api_missing_provider_optional_agents(client):
 
     behavior_res = next(r for r in analysis.agent_results if r.agent_name == "behavior_risk_agent")
     assert behavior_res.status == AgentStatus.SKIPPED
-    assert "AGENT_NOT_CONFIGURED" in behavior_res.reason_codes
+    assert (
+        "AGENT_NOT_CONFIGURED" in behavior_res.reason_codes
+        or "BEHAVIOR_NO_SESSION_ID" in behavior_res.reason_codes
+    )
 
     llm_res = next(r for r in analysis.agent_results if r.agent_name == "llm_assisted_agent")
     assert llm_res.status == AgentStatus.SKIPPED

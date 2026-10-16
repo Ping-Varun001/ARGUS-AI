@@ -25,6 +25,7 @@ from argus_ai.core.normalized_event import NormalizedEvent
 from argus_ai.core.policy_types import AnalysisResponse
 from argus_ai.db.models import (
     AgentRunModel,
+    BehaviorAggregateModel,
     EnforcementResultModel,
     EventModel,
     FindingModel,
@@ -368,7 +369,8 @@ class EventRepository:
     def purge_expired_records(self, days: int = 30) -> int:
         """Purge records older than specified retention period (D7).
 
-        Returns number of deleted Event records (cascading deletes dependent rows).
+        Returns number of deleted Event records (cascading deletes dependent rows)
+        and deletes expired behavioral aggregates.
         """
         cutoff_date = datetime.now(UTC) - timedelta(days=days)
         events_to_delete = (
@@ -377,6 +379,12 @@ class EventRepository:
         count = len(events_to_delete)
         for ev in events_to_delete:
             self.session.delete(ev)
+
+        # Also purge expired behavior aggregates
+        self.session.query(BehaviorAggregateModel).filter(
+            BehaviorAggregateModel.window_end_utc < cutoff_date
+        ).delete(synchronize_session=False)
+
         self.session.commit()
         logger.info("Purged %d expired audit records older than %d days", count, days)
         return count
@@ -392,6 +400,133 @@ class EventRepository:
         self.session.query(AgentRunModel).delete()
         self.session.query(PolicyDecisionModel).delete()
         self.session.query(EnforcementResultModel).delete()
+        self.session.query(BehaviorAggregateModel).delete()
         self.session.query(EventModel).delete()
         self.session.commit()
         logger.info("Reset test database: all audit records cleared.")
+
+    def get_session_behavior_summary(
+        self,
+        session_id: str,
+        window_seconds: int = 3600,
+        reference_time: datetime | None = None,
+        restricted_hosts: set[str] | None = None,
+    ) -> dict[str, Any]:
+        """Aggregate behavioral metrics for an authorized pseudonymous session.
+
+        Guarantees:
+        - Evaluates event metadata, policy decisions, and finding categories ONLY.
+        - NEVER accesses or inspects raw content or payloads.
+        - Bounds query to [ref_time - window_seconds, ref_time].
+        """
+        ref_time = parse_utc_datetime(reference_time)
+        window_start = ref_time - timedelta(seconds=window_seconds)
+
+        # 1. Total historical count ever for this session
+        # (to distinguish cold start from active window)
+        total_history_count = (
+            self.session.query(func.count(EventModel.event_id))
+            .filter(EventModel.pseudonymous_session_id == session_id)
+            .scalar()
+            or 0
+        )
+
+        # 2. Query events in the active sliding window
+        window_events = (
+            self.session.query(EventModel)
+            .filter(
+                EventModel.pseudonymous_session_id == session_id,
+                EventModel.timestamp_utc >= window_start,
+                EventModel.timestamp_utc <= ref_time,
+            )
+            .all()
+        )
+
+        total_window_events = len(window_events)
+        sensitive_events_count = 0
+        blocked_events_count = 0
+        restricted_dest_count = 0
+
+        # Known sensitive categories from detector library
+        sensitive_categories = {"synthetic_secret", "synthetic_pii", "email"}
+
+        for ev in window_events:
+            # Check sensitive findings in event
+            has_sensitive = any(f.category in sensitive_categories for f in ev.findings)
+            if has_sensitive:
+                sensitive_events_count += 1
+
+            # Check if event was blocked
+            is_blocked = False
+            if (
+                ev.policy_decision
+                and ev.policy_decision.policy_decision == PolicyDecision.BLOCK.value
+            ):
+                is_blocked = True
+            elif (
+                ev.enforcement_result
+                and ev.enforcement_result.enforcement_status == EnforcementStatus.BLOCKED.value
+            ):
+                is_blocked = True
+            if is_blocked:
+                blocked_events_count += 1
+
+            # Check if destination was restricted
+            if restricted_hosts and ev.destination_host.lower() in restricted_hosts:
+                restricted_dest_count += 1
+            elif ev.metadata_json and ev.metadata_json.get("destination_class") == "restricted":
+                restricted_dest_count += 1
+
+        return {
+            "session_id": session_id,
+            "window_seconds": window_seconds,
+            "window_start_utc": window_start.isoformat(),
+            "window_end_utc": ref_time.isoformat(),
+            "total_window_events": total_window_events,
+            "total_history_events": total_history_count,
+            "sensitive_events_count": sensitive_events_count,
+            "blocked_events_count": blocked_events_count,
+            "restricted_dest_count": restricted_dest_count,
+        }
+
+    def save_behavior_aggregate(
+        self,
+        session_id: str,
+        window_start_utc: datetime | str,
+        window_end_utc: datetime | str,
+        total_events: int,
+        sensitive_events_count: int,
+        blocked_events_count: int,
+        restricted_dest_count: int,
+        aggregates_json: dict[str, Any] | None = None,
+    ) -> BehaviorAggregateModel:
+        """Persist behavioral aggregate metrics for a session window."""
+        aggregate = BehaviorAggregateModel(
+            session_id=session_id,
+            window_start_utc=parse_utc_datetime(window_start_utc),
+            window_end_utc=parse_utc_datetime(window_end_utc),
+            total_events=total_events,
+            sensitive_events_count=sensitive_events_count,
+            blocked_events_count=blocked_events_count,
+            restricted_dest_count=restricted_dest_count,
+            aggregates_json=aggregates_json or {},
+        )
+        self.session.add(aggregate)
+        self.session.commit()
+        return aggregate
+
+    def get_behavior_aggregates(
+        self,
+        session_id: str,
+        limit: int = 50,
+    ) -> list[BehaviorAggregateModel]:
+        """Query stored behavioral aggregates for a specific session ordered by
+        window_end_utc desc.
+        """
+        stmt = (
+            select(BehaviorAggregateModel)
+            .where(BehaviorAggregateModel.session_id == session_id)
+            .order_by(BehaviorAggregateModel.window_end_utc.desc())
+            .limit(limit)
+        )
+        return list(self.session.scalars(stmt).all())

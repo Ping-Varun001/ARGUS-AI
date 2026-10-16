@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 13 — PDF and DOCX Inspection
-- **Current Status**: In Progress
-- **Repository Branch**: `phase-13-document-inspection`
-- **Baseline LOC**: ~10400 LOC
+- **Current Phase**: Phase 15 — Behavior / Insider-Risk Agent
+- **Current Status**: Complete (Awaiting Owner Review)
+- **Repository Branch**: `phase-15-behavior-agent`
+- **Baseline LOC**: ~11,800 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -39,7 +39,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **12** | **Inspection Status & Request Handling** | Tier 1 | Phase 11 | 2026-11-08 | **Complete** | All 8 tripartite inspection statuses classified; streaming decompression with hard byte and bomb expansion caps; CONNECT metadata-only verified; D2 matrix verified; docs/supported_traffic.md written (242/242 tests pass). |
 | **13** | **PDF and DOCX Inspection** | Tier 2 | Phase 12 | 2026-11-10 | **Complete** | Supported documents reach deterministic inspection within limits and are enforced via real proxy path with destination receipts; isolated subprocess parsing; zip bomb defense; unsupported cases explicit (272/272 tests pass). |
 | **14** | **Audit Database & Event Query API** | Tier 1 | Phase 12 | 2026-11-12 | **Complete** | PostgreSQL/SQLAlchemy 2.x schema & repeatable Alembic migrations; 7 audit tables; tripartite status separation; zero raw content stored; UTC timestamps; D7 retention purge & test reset; D8 visible DB write failure with emergency fallback; D9 X-ARGUS-Admin-Key auth; validated & injection-protected query API; 5-way linked correlation verified across proxy log, analysis result, enforcement record, destination receipt, and database rows (293/293 tests pass). |
-| **15** | Behavior / Insider-Risk Agent | Tier 2 | Phase 14 | 2026-11-14 | Pending | Historical context / session analysis; risk aggregation updates; deterministic baseline fallback. |
+| **15** | **Behavior / Insider-Risk Agent** | Tier 2 | Phase 14 | 2026-11-14 | **Complete** | Authorized pseudonymous session ID validation & strict PII rejection; deterministic agent evaluates 4 blueprint signals over sliding window; behavior_aggregates table added via repeatable migration; 30.0 risk score contribution cap enforced; admin audit logging on user history query; synthetic calibration & held-out datasets verified with zero false positives on normal traffic (316/316 tests pass). |
 | **16** | Optional LLM Provider & AI Capabilities | Tier 3 | Phase 8 | 2026-11-16 | Pending | Mock & real LLM provider adapter; strict schema validation; offline test independence preserved. |
 | **17** | Administrator Dashboard | Tier 1 | Phase 14 | 2026-11-17 | Pending | React/TypeScript/Vite dashboard; view event list, detail, agent findings, enforcement status. |
 | **18** | Policy Management & Admin Safety | Tier 2 | Phase 17 | 2026-11-18 | Pending | Admin policy edit, validation, audit log; safe rollback. |
@@ -61,7 +61,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **D7** | **Retention Period / Deletion Rule** for synthetic test data | Phase 14 | Test run database reset endpoint (`/api/v1/admin/reset`) enabled only in `ENVIRONMENT=test`; 30-day retention default in non-test mode; retention purge utility. | **Resolved: Test reset endpoint (/api/v1/admin/reset) active in test mode, plus 30-day default retention purge utility (purge_expired_records(days=30))** |
 | **D8** | **Behavior on Audit Database Write Failure** | Phase 14 | Visible failure with emergency fallback: Log error, record failure status in response/metrics, and append to emergency fallback log (`data/emergency_audit_fallback.jsonl`); never silently swallow. | **Resolved: Visible failure with emergency fallback: Log error, record failure status in response/metrics, and append to emergency fallback log (data/emergency_audit_fallback.jsonl); never silently swallow** |
 | **D9** | **Admin Authentication Approach** | Phase 14 / Phase 17 | Dedicated Admin API Key via `X-ARGUS-Admin-Key` header loaded from configuration/environment (`ARGUS_ADMIN_KEY`). | **Resolved: Dedicated Admin API Key via X-ARGUS-Admin-Key header loaded from configuration/environment (ARGUS_ADMIN_KEY)** |
-| **D10** | **Tier 2 / Tier 3 Approvals** | Before each phase (13, 15, 18 / 16, 19) | Explicit Owner authorization required before crossing the Tier 1 cut line. | **Resolved: Project Owner explicitly approved Tier 2 Phase 13 (PDF and DOCX Inspection) to proceed.** |
+| **D10** | **Tier 2 / Tier 3 Approvals** | Before each phase (13, 15, 18 / 16, 19) | Explicit Owner authorization required before crossing the Tier 1 cut line. | **Resolved: Project Owner explicitly approved Tier 2 Phase 13 (PDF and DOCX Inspection) and Tier 2 Phase 15 (Behavior / Insider-Risk Agent) to proceed.** |
 
 ---
 

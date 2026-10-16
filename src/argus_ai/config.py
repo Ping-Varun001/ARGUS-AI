@@ -186,6 +186,43 @@ class Settings(BaseSettings):
         description="Maximum allowed expansion ratio for DOCX zip archive members.",
     )
 
+    # Behavior / Insider-Risk Analysis Configuration (Phase 15)
+    behavior_window_seconds: int = Field(
+        default=3600,
+        ge=60,
+        description="Sliding time window (in seconds) for behavior history aggregation.",
+    )
+    behavior_min_events_for_baseline: int = Field(
+        default=3,
+        ge=1,
+        description="Minimum historical events required before evaluating behavioral baseline.",
+    )
+    behavior_sensitive_threshold: int = Field(
+        default=3,
+        ge=1,
+        description="Threshold of repeated sensitive transmission attempts within window.",
+    )
+    behavior_blocked_threshold: int = Field(
+        default=2,
+        ge=1,
+        description="Threshold of repeated blocked policy violations within window.",
+    )
+    behavior_restricted_dest_threshold: int = Field(
+        default=3,
+        ge=1,
+        description="Threshold of repeated restricted destination accesses within window.",
+    )
+    behavior_freq_deviation_factor: float = Field(
+        default=3.0,
+        ge=1.0,
+        description="Multiplier over baseline frequency to trigger frequency deviation.",
+    )
+    behavior_baseline_rate_per_window: float = Field(
+        default=5.0,
+        ge=1.0,
+        description="Baseline expected event count per sliding window.",
+    )
+
     @field_validator("proxy_port", "analysis_api_port", "destination_port")
     @classmethod
     def validate_port(cls, v: int) -> int:

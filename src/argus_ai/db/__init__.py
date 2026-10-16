@@ -7,6 +7,7 @@ and repository data access separated from proxy and agents.
 from argus_ai.db.base import Base
 from argus_ai.db.models import (
     AgentRunModel,
+    BehaviorAggregateModel,
     DestinationCategoryModel,
     EnforcementResultModel,
     EventModel,
@@ -26,6 +27,7 @@ __all__ = [
     "EnforcementResultModel",
     "PolicyVersionModel",
     "DestinationCategoryModel",
+    "BehaviorAggregateModel",
     "EventRepository",
     "get_engine",
     "get_session_factory",

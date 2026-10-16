@@ -66,6 +66,19 @@ Blindspots and uninspected payloads carry inherent security risk:
 | `not_attempted` | +10.0 | Bypassed inspection. |
 | `analysis_unavailable` | N/A | Defer to Failure Policy (D3); score set to `null`. |
 
+### 2.4 Behavioral Signal Contributions (Phase 15, Owner Decision D10)
+When an authorized pseudonymous session has sufficient history and exhibits behavioral risk patterns over the configured sliding window:
+
+| Signal ID | Weight | Severity | Description / Rationale |
+|---|---|---|---|
+| `SIG-BEHAV-BLOCKED-ATTEMPTS` | +20.0 | HIGH | Repeated policy violations / blocked attempts in window (threshold: >= 2). |
+| `SIG-BEHAV-SENSITIVE-ATTEMPTS` | +15.0 | HIGH | Repeated transmissions of sensitive findings (secrets/PII) in window (threshold: >= 3). |
+| `SIG-BEHAV-RESTRICTED-DEST` | +10.0 | MEDIUM | Repeated access attempts to restricted destinations in window (threshold: >= 3). |
+| `SIG-BEHAV-FREQ-DEVIATION` | +10.0 | MEDIUM | Event frequency significantly deviating from simple baseline (observed >= 15 events). |
+
+**Maximum Behavioral Contribution Cap**: +30.0.  
+Behavioral contributions alone cannot push clean traffic into Critical risk (score clamped at 30.0 max), and **score alone NEVER causes BLOCK**. Mandatory policies remain unconditionally authoritative.
+
 ---
 
 ## 3. Risk Level Cutoffs

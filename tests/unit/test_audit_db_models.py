@@ -112,6 +112,7 @@ def test_alembic_migrations_repeatable(tmp_path: Path):
     assert "events" in tables
     assert "policy_decisions" in tables
     assert "enforcement_results" in tables
+    assert "behavior_aggregates" in tables
     engine.dispose()
 
     # 2. Downgrade to base
@@ -122,6 +123,7 @@ def test_alembic_migrations_repeatable(tmp_path: Path):
     tables = inspector.get_table_names()
     assert "events" not in tables
     assert "policy_decisions" not in tables
+    assert "behavior_aggregates" not in tables
     engine.dispose()
 
     # 3. Re-upgrade to head (Repeatability proof)
@@ -133,4 +135,5 @@ def test_alembic_migrations_repeatable(tmp_path: Path):
     assert "events" in tables
     assert "policy_decisions" in tables
     assert "enforcement_results" in tables
+    assert "behavior_aggregates" in tables
     engine.dispose()
