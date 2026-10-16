@@ -276,6 +276,33 @@ class PolicyVersionModel(Base):
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     description: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(128), default="system", nullable=False)
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PolicyAuditLogModel(Base):
+    """Immutable audit log of policy lifecycle events (create, activate, deactivate, rollback)."""
+
+    __tablename__ = "policy_audit_logs"
+
+    id: Mapped[str] = mapped_column(
+        String(36), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    action: Mapped[str] = mapped_column(
+        String(32), nullable=False
+    )  # create, activate, deactivate, rollback
+    actor: Mapped[str] = mapped_column(String(128), nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="admin", nullable=False)
+    timestamp_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        index=True,
+        nullable=False,
+    )
+    before_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    after_version: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    diff_summary: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str] = mapped_column(String(512), nullable=False)
 
 
 class DestinationCategoryModel(Base):

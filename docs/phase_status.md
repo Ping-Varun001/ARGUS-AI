@@ -1,10 +1,10 @@
 # ARGUS AI — Phase Status Tracker and Decisions Register
 
 ## 1. Project Overview and Timeline Milestones
-- **Current Phase**: Phase 17 — Administrator Dashboard (Tier 1: Minimal; approved read-only pages)
-- **Current Status**: Complete
-- **Repository Branch**: `phase-17-admin-dashboard`
-- **Baseline LOC**: ~14,210 LOC
+- **Current Phase**: Phase 18 — Policy Management and Admin Safety
+- **Current Status**: Complete (Awaiting Owner Review)
+- **Repository Branch**: `phase-18-policy-management`
+- **Baseline LOC**: ~16,610 LOC
 - **Feature-Freeze Date**: Target: 2026-11-15 (to be adjusted by Project Owner)
 - **Final Evaluation & Demo Date**: Target: 2026-11-20
 
@@ -42,7 +42,7 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **15** | **Behavior / Insider-Risk Agent** | Tier 2 | Phase 14 | 2026-11-14 | **Complete** | Authorized pseudonymous session ID validation & strict PII rejection; deterministic agent evaluates 4 blueprint signals over sliding window; behavior_aggregates table added via repeatable migration; 30.0 risk score contribution cap enforced; admin audit logging on user history query; synthetic calibration & held-out datasets verified with zero false positives on normal traffic (316/316 tests pass). |
 | **16** | **Optional LLM Provider & AI Capabilities** | Tier 3 | Phase 8 | 2026-11-16 | **Complete** | Vendor-independent provider interface; mock provider for offline tests; supplemental semantic classification signal; optional explanation paraphrase; strict prompt injection defense & schema validation; zero external network calls in automated tests; comparative evaluation documented (352/352 tests pass). |
 | **17** | **Administrator Dashboard** | Tier 1 | Phase 14 | 2026-11-17 | **Complete** | React 19 + TypeScript + Vite + Tailwind CSS dashboard reading real event API; zero secrets in bundle; displays actual stored values (UTC timestamps, destination, inspection status, pseudonymous session ID, 5-stage agent status matrix with failed/timed_out/skipped, matched rule IDs, risk score/level, authority decision vs observed enforcement visually distinct, correlation ID); defense-in-depth safe text sanitization; approved read-only policy rules and system status pages; 20/20 frontend tests pass, 354/354 backend tests pass. |
-| **18** | Policy Management & Admin Safety | Tier 2 | Phase 17 | 2026-11-18 | Pending | Admin policy edit, validation, audit log; safe rollback. |
+| **18** | **Policy Management & Admin Safety** | Tier 2 | Phase 17 | 2026-11-18 | **Complete** | Extended Phase 4 policy schema with versioning (policy_version, alphanumeric rule IDs, created_by, is_active); declarative condition operators only (equals, in, contains, gte); dynamic code execution patterns strictly rejected; mandatory safeguards enforced (synthetic secret block, prohibited destination block, matrix prohibited=BLOCK, self-lockout prevention on loopback, fail-closed outage safety); server-side multi-role authorization (admin for mutations, viewer/auditor for read-only); explicit activation workflow with hot-swap into live orchestrator; safe rollback workflow; immutable audit logging (policy_audit_logs with safe diff and mandatory reason); 20/20 Phase 18 tests pass (10 unit, 10 integration), 374/374 full test suite pass. |
 | **19** | Authorized TLS-Inspection Feasibility Lab | Tier 3 | Phase 12 | 2026-11-19 | Pending | Controlled TLS test client with test CA; documented limitations (pinning, HTTP/3). |
 | **20** | Evaluation, Hardening & Project Freeze | Tier 1 | All Tier 1 | 2026-11-20 | Pending | Full regression test suite; real evaluation metrics computed; demo script verified; repo frozen. |
 
@@ -60,8 +60,8 @@ To guarantee a demonstrable, rigorously verified final-year project prototype, t
 | **D6** | **Header Names** (Request ID & pseudonymous session) | Phase 2 (ID), Phase 11 (session) | Request ID: `X-ARGUS-Request-ID`; Session ID: `X-ARGUS-Session-ID`. | **Resolved: Request ID is 'X-ARGUS-Request-ID'; Session ID is 'X-ARGUS-Session-ID'** |
 | **D7** | **Retention Period / Deletion Rule** for synthetic test data | Phase 14 | Test run database reset endpoint (`/api/v1/admin/reset`) enabled only in `ENVIRONMENT=test`; 30-day retention default in non-test mode; retention purge utility. | **Resolved: Test reset endpoint (/api/v1/admin/reset) active in test mode, plus 30-day default retention purge utility (purge_expired_records(days=30))** |
 | **D8** | **Behavior on Audit Database Write Failure** | Phase 14 | Visible failure with emergency fallback: Log error, record failure status in response/metrics, and append to emergency fallback log (`data/emergency_audit_fallback.jsonl`); never silently swallow. | **Resolved: Visible failure with emergency fallback: Log error, record failure status in response/metrics, and append to emergency fallback log (data/emergency_audit_fallback.jsonl); never silently swallow** |
-| **D9** | **Admin Authentication Approach** | Phase 14 / Phase 17 | Dedicated Admin API Key via `X-ARGUS-Admin-Key` header loaded from configuration/environment (`ARGUS_ADMIN_KEY`). | **Resolved: Dedicated Admin API Key via X-ARGUS-Admin-Key header loaded from configuration/environment (ARGUS_ADMIN_KEY)** |
-| **D10** | **Tier 2 / Tier 3 Approvals** | Before each phase (13, 15, 18 / 16, 19) | Explicit Owner authorization required before crossing the Tier 1 cut line. | **Resolved: Project Owner explicitly approved Tier 2 Phase 13 (PDF/DOCX), Tier 2 Phase 15 (Behavior Agent), and Tier 3 Phase 16 (Optional LLM Provider & AI Capabilities) to proceed.** |
+| **D9** | **Admin Authentication Approach** | Phase 14 / Phase 17 | Dedicated Admin API Key via `X-ARGUS-Admin-Key` header loaded from configuration/environment (`ARGUS_ADMIN_KEY`). | **Resolved: Dedicated Admin API Key via X-ARGUS-Admin-Key header loaded from configuration/environment (ARGUS_ADMIN_KEY). Phase 18 adds X-ARGUS-Admin-Role (admin for mutations, viewer/auditor for read-only).** |
+| **D10** | **Tier 2 / Tier 3 Approvals** | Before each phase (13, 15, 18 / 16, 19) | Explicit Owner authorization required before crossing the Tier 1 cut line. | **Resolved: Project Owner explicitly approved Tier 2 Phase 13 (PDF/DOCX), Tier 2 Phase 15 (Behavior Agent), Tier 3 Phase 16 (LLM Provider), and Tier 2 Phase 18 (Policy Management with explicit activation workflow and multi-role enforcement) to proceed.** |
 
 ---
 

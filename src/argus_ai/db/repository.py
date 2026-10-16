@@ -10,6 +10,7 @@ Guarantees:
 - Retention cleanup and test-mode database reset (D7).
 """
 
+import json
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -29,7 +30,15 @@ from argus_ai.db.models import (
     EnforcementResultModel,
     EventModel,
     FindingModel,
+    PolicyAuditLogModel,
     PolicyDecisionModel,
+    PolicyVersionModel,
+)
+from argus_ai.policy.loader import load_policy_from_json
+from argus_ai.policy.schema import (
+    PolicyConfig,
+    compute_policy_diff,
+    validate_mandatory_safeguards,
 )
 from argus_ai.proxy.enforcement_logger import EnforcementLogEntry
 
@@ -530,3 +539,189 @@ class EventRepository:
             .limit(limit)
         )
         return list(self.session.scalars(stmt).all())
+
+    # =========================================================================
+    # Phase 18: Policy Management, Versioning, Activation & Audit
+    # =========================================================================
+
+    def create_policy_version(
+        self,
+        policy: PolicyConfig,
+        actor: str = "system",
+        role: str = "admin",
+        description: str | None = None,
+    ) -> PolicyVersionModel:
+        """Create and persist a validated, draft policy version (is_active=False).
+
+        Enforces:
+        - Unique version string.
+        - Mandatory safeguards validation.
+        - Immutable audit log entry for creation.
+        """
+        existing = self.get_policy_version(policy.policy_version)
+        if existing is not None:
+            raise ValueError(
+                f"Policy version '{policy.policy_version}' already exists. "
+                "Version strings must be unique."
+            )
+
+        validate_mandatory_safeguards(policy)
+
+        json_text = policy.model_dump_json(indent=2)
+        desc = description or policy.description or f"Policy version {policy.policy_version}"
+
+        version_model = PolicyVersionModel(
+            version_string=policy.policy_version,
+            policy_yaml=json_text,
+            is_active=False,
+            description=desc[:255] if desc else None,
+            created_by=actor,
+        )
+        self.session.add(version_model)
+
+        audit_entry = PolicyAuditLogModel(
+            action="create",
+            actor=actor,
+            role=role,
+            before_version=None,
+            after_version=policy.policy_version,
+            diff_summary=json.dumps({"description": desc, "rule_count": len(policy.rules)}),
+            reason=f"Created policy version {policy.policy_version}",
+        )
+        self.session.add(audit_entry)
+        self.session.commit()
+        return version_model
+
+    def get_policy_version(self, version_string: str) -> PolicyVersionModel | None:
+        """Retrieve a specific policy version by its version string."""
+        stmt = select(PolicyVersionModel).where(
+            PolicyVersionModel.version_string == version_string
+        )
+        return self.session.scalars(stmt).first()
+
+    def list_policy_versions(self) -> list[PolicyVersionModel]:
+        """List all policy versions ordered by created_at desc."""
+        stmt = select(PolicyVersionModel).order_by(PolicyVersionModel.created_at.desc())
+        return list(self.session.scalars(stmt).all())
+
+    def get_active_policy_version(self) -> PolicyVersionModel | None:
+        """Retrieve the currently active policy version, or None if none activated in DB."""
+        stmt = select(PolicyVersionModel).where(PolicyVersionModel.is_active == True)  # noqa: E712
+        return self.session.scalars(stmt).first()
+
+    def activate_policy_version(
+        self,
+        version_string: str,
+        actor: str,
+        role: str,
+        reason: str,
+    ) -> tuple[PolicyVersionModel, PolicyConfig, PolicyAuditLogModel]:
+        """Explicitly activate a policy version into the live gateway.
+
+        Enforces:
+        - Target version exists.
+        - Target policy satisfies all mandatory safeguards.
+        - Atomic deactivation of current active version.
+        - Immutable audit entry recording actor, time, before/after version, diff, and reason.
+        """
+        target_model = self.get_policy_version(version_string)
+        if target_model is None:
+            raise ValueError(f"Policy version '{version_string}' does not exist.")
+
+        target_policy = load_policy_from_json(target_model.policy_yaml, enforce_safeguards=True)
+
+        current_active = self.get_active_policy_version()
+        before_version_str = current_active.version_string if current_active else None
+
+        if current_active is not None:
+            current_active.is_active = False
+            before_policy = load_policy_from_json(
+                current_active.policy_yaml, enforce_safeguards=False
+            )
+            diff_dict = compute_policy_diff(before_policy, target_policy)
+        else:
+            diff_dict = {
+                "initial_activation": True,
+                "after_version": version_string,
+                "rule_count": len(target_policy.rules),
+            }
+
+        target_model.is_active = True
+        target_model.activated_at = datetime.now(UTC)
+
+        audit_entry = PolicyAuditLogModel(
+            action="activate",
+            actor=actor,
+            role=role,
+            before_version=before_version_str,
+            after_version=version_string,
+            diff_summary=json.dumps(diff_dict),
+            reason=reason,
+        )
+        self.session.add(audit_entry)
+        self.session.commit()
+        return target_model, target_policy, audit_entry
+
+    def rollback_policy(
+        self,
+        target_version: str,
+        actor: str,
+        role: str,
+        reason: str,
+    ) -> tuple[PolicyVersionModel, PolicyConfig, PolicyAuditLogModel]:
+        """Rollback active policy to an earlier version with immutable audit record."""
+        target_model = self.get_policy_version(target_version)
+        if target_model is None:
+            raise ValueError(
+                f"Cannot rollback to version '{target_version}': version does not exist."
+            )
+
+        target_policy = load_policy_from_json(target_model.policy_yaml, enforce_safeguards=True)
+
+        current_active = self.get_active_policy_version()
+        before_version_str = current_active.version_string if current_active else None
+
+        if current_active is not None:
+            current_active.is_active = False
+            before_policy = load_policy_from_json(
+                current_active.policy_yaml, enforce_safeguards=False
+            )
+            diff_dict = compute_policy_diff(before_policy, target_policy)
+        else:
+            diff_dict = {
+                "rollback_from": None,
+                "target_version": target_version,
+            }
+
+        target_model.is_active = True
+        target_model.activated_at = datetime.now(UTC)
+
+        audit_entry = PolicyAuditLogModel(
+            action="rollback",
+            actor=actor,
+            role=role,
+            before_version=before_version_str,
+            after_version=target_version,
+            diff_summary=json.dumps(diff_dict),
+            reason=reason,
+        )
+        self.session.add(audit_entry)
+        self.session.commit()
+        return target_model, target_policy, audit_entry
+
+    def get_policy_audit_logs(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[list[PolicyAuditLogModel], int]:
+        """Retrieve paginated immutable policy audit logs ordered by timestamp_utc desc."""
+        total = self.session.scalar(select(func.count(PolicyAuditLogModel.id))) or 0
+        stmt = (
+            select(PolicyAuditLogModel)
+            .order_by(PolicyAuditLogModel.timestamp_utc.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        items = list(self.session.scalars(stmt).all())
+        return items, total
+

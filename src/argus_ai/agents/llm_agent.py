@@ -108,10 +108,10 @@ class LLMAssistedAgent(BaseAgent):
         self.timeout_seconds = self.settings.llm_timeout_seconds
         self.provider = provider if provider is not None else get_llm_provider(self.settings)
 
-    def _process(self, agent_input: AgentInput) -> AgentResult:
+    def _process(self, input_data: AgentInput) -> AgentResult:
         """Execute semantic classification using configured LLM provider."""
         start_time = time.perf_counter()
-        event = agent_input.normalized_event
+        event = input_data.normalized_event
 
         # 1. Disabled or unconfigured check
         if not self.settings.llm_enabled or self.provider is None:
@@ -136,9 +136,9 @@ class LLMAssistedAgent(BaseAgent):
         dest_class = "unknown"
         matched_detectors: list[str] = []
 
-        for f in agent_input.relevant_prior_findings:
+        for f in input_data.relevant_prior_findings:
             if f.category == "destination_class":
-                dest_class = f.rule_id.replace("DEST-", "").lower()
+                dest_class = f.rule_id.replace("DEST-", "").lower() if f.rule_id else "unknown"
             elif f.rule_id and f.rule_id.startswith("DET-"):
                 matched_detectors.append(f.rule_id)
 
