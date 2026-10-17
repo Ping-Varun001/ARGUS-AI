@@ -22,8 +22,9 @@ Runs an independent HTTP echo service with an isolated in-memory receipt store o
 *Verify readiness:* `curl http://127.0.0.1:8080/destination/health`
 
 ### Step 3: Start the Analysis API Service
-Runs the FastAPI analysis engine and audit persistence service on port `8000`:
+Runs the FastAPI analysis engine and audit persistence service on port `8000`. Use SQLite for a zero-dependency offline local setup, or PostgreSQL if running locally:
 ```powershell
+$env:ARGUS_DATABASE_URL="sqlite:///./data/argus_audit.db"
 $env:ARGUS_API_KEY="argus-demo-secret-key-2026"
 $env:ARGUS_ANALYSIS_API_PORT="8000"
 .venv\Scripts\python -m uvicorn argus_ai.api.app:create_analysis_app --factory --host 127.0.0.1 --port 8000 --log-level warning

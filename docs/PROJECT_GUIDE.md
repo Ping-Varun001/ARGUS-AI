@@ -265,6 +265,7 @@ Open **4 separate terminal windows** (PowerShell) in `d:\ARGUS AI`:
 
 #### Terminal 2: Start Shared Analysis API (Port 8000)
 ```powershell
+$env:ARGUS_DATABASE_URL="sqlite:///./data/argus_audit.db"
 $env:ARGUS_API_KEY="argus-demo-secret-key-2026"
 $env:ARGUS_ADMIN_KEY="argus-demo-admin-key-2026"
 $env:ARGUS_ANALYSIS_API_PORT="8000"
