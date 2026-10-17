@@ -6,9 +6,12 @@ Operates an independent receipt log to prove whether requests actually arrived.
 
 import os
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Request, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 
 from argus_ai.destination_simulator.receipt_store import ReceiptRecord, ReceiptStore
 
@@ -36,6 +39,22 @@ def create_app(
     # Store reference on app state for retrieval
     app.state.receipt_store = store
     app.state.is_test_mode = is_test_mode
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/portal", response_class=HTMLResponse, tags=["Demo Portal"])
+    async def get_demo_portal() -> HTMLResponse:
+        """Serve interactive employee activity demonstration portal."""
+        portal_path = Path(__file__).resolve().parent.parent.parent.parent / "portal.html"
+        if portal_path.exists():
+            return HTMLResponse(content=portal_path.read_text(encoding="utf-8"))
+        return HTMLResponse(content="<h1>Portal file not found</h1>", status_code=404)
 
     @app.get("/health", tags=["Monitoring"])
     @app.get("/destination/health", tags=["Monitoring"])

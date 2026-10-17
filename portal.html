@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARGUS AI — Employee Activity Portal</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --border-color: #334155;
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #10b981;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            margin: 0;
+            padding: 30px 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 760px;
+            width: 100%;
+        }
+
+        .header {
+            margin-bottom: 25px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 26px;
+            margin-bottom: 8px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .badge-proxy {
+            background: #312e81;
+            color: #a5b4fc;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid #4338ca;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 14px;
+            margin: 0;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #cbd5e1;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+
+        .btn-preset {
+            background-color: #0f172a;
+            border: 1px solid var(--border-color);
+            color: #cbd5e1;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-preset:hover {
+            border-color: var(--primary);
+            color: #ffffff;
+        }
+
+        .btn-preset.danger {
+            border-color: #7f1d1d;
+            color: #fca5a5;
+        }
+        .btn-preset.danger:hover {
+            background-color: #7f1d1d;
+            color: #ffffff;
+        }
+
+        .btn-preset.warning {
+            border-color: #78350f;
+            color: #fde68a;
+        }
+        .btn-preset.warning:hover {
+            background-color: #78350f;
+            color: #ffffff;
+        }
+
+        textarea, input[type="text"] {
+            width: 100%;
+            background-color: #0f172a;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 14px;
+            color: #ffffff;
+            font-family: inherit;
+            font-size: 14px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus, input[type="text"]:focus {
+            border-color: var(--primary);
+        }
+
+        textarea {
+            height: 110px;
+            resize: vertical;
+        }
+
+        .btn-submit {
+            width: 100%;
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-submit:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .result-box {
+            margin-top: 20px;
+            padding: 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .result-box.success {
+            display: block;
+            background-color: rgba(16, 185, 129, 0.1);
+            border: 1px solid var(--success);
+            color: #a7f3d0;
+        }
+
+        .result-box.blocked {
+            display: block;
+            background-color: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--danger);
+            color: #fecaca;
+        }
+
+        .code-block {
+            background-color: #090d16;
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 12px;
+            margin-top: 10px;
+            border: 1px solid #1e293b;
+        }
+
+        .dashboard-link {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .dashboard-link a {
+            color: #818cf8;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .dashboard-link a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>ARGUS AI Client Simulator <span class="badge-proxy">Proxy: Port 8082</span></h1>
+        <p>Perform live employee browsing activity and watch ARGUS AI filter and audit actions in real time.</p>
+    </div>
+
+    <div class="card">
+        <label>Quick Test Scenarios (Click to Load):</label>
+        <div class="btn-group">
+            <button class="btn-preset" onclick="loadScenario('safe')">🟢 Normal Work Message</button>
+            <button class="btn-preset danger" onclick="loadScenario('secret')">🔴 Leak Cloud API Key</button>
+            <button class="btn-preset warning" onclick="loadScenario('pci')">🟡 Credit Card (PCI)</button>
+            <button class="btn-preset warning" onclick="loadScenario('ssn')">🟡 Social Security (PII)</button>
+        </div>
+
+        <div class="form-group">
+            <label for="requestId">Custom Request ID:</label>
+            <input type="text" id="requestId" value="chrome-user-001">
+        </div>
+
+        <div class="form-group">
+            <label for="payload">Message / Outbound Data:</label>
+            <textarea id="payload">{"employee": "Alex", "message": "Submitting quarterly hardware project timeline for review."}</textarea>
+        </div>
+
+        <button class="btn-submit" id="submitBtn" onclick="sendRequest()">
+            🚀 Send Request to Company Gateway
+        </button>
+
+        <div id="resultBox" class="result-box">
+            <div id="resultTitle" style="font-weight: bold; font-size: 15px; margin-bottom: 6px;"></div>
+            <div id="resultDesc"></div>
+            <div class="code-block" id="resultRaw"></div>
+        </div>
+    </div>
+
+    <div class="dashboard-link">
+        📊 View live results on your <a href="http://localhost:5173" target="_blank">Administrator Dashboard (http://localhost:5173)</a>
+    </div>
+</div>
+
+<script>
+    function loadScenario(type) {
+        const rand = Math.floor(Math.random() * 900) + 100;
+        const reqInput = document.getElementById('requestId');
+        const payloadInput = document.getElementById('payload');
+
+        if (type === 'safe') {
+            reqInput.value = 'chrome-safe-' + rand;
+            payloadInput.value = JSON.stringify({
+                employee: "Alex Rivera",
+                department: "Engineering",
+                notes: "Updated system architecture diagrams for client presentation."
+            }, null, 2);
+        } else if (type === 'secret') {
+            reqInput.value = 'chrome-leak-' + rand;
+            payloadInput.value = JSON.stringify({
+                employee: "Alex Rivera",
+                action: "Deploying production config",
+                api_key: "ARGUS_TEST_KEY_1234567890abcdef1234567890abcdef"
+            }, null, 2);
+        } else if (type === 'pci') {
+            reqInput.value = 'chrome-pci-' + rand;
+            payloadInput.value = JSON.stringify({
+                employee: "Alex Rivera",
+                billing_account: "Corporate Travel",
+                card: "4111-1111-1111-9876"
+            }, null, 2);
+        } else if (type === 'ssn') {
+            reqInput.value = 'chrome-ssn-' + rand;
+            payloadInput.value = JSON.stringify({
+                employee: "Alex Rivera",
+                tax_record: "2026-W2",
+                ssn: "000-00-5432"
+            }, null, 2);
+        }
+    }
+
+    async function sendRequest() {
+        const reqId = document.getElementById('requestId').value.trim() || 'chrome-req-' + Date.now();
+        const rawPayload = document.getElementById('payload').value;
+        const btn = document.getElementById('submitBtn');
+        const resultBox = document.getElementById('resultBox');
+        const resultTitle = document.getElementById('resultTitle');
+        const resultDesc = document.getElementById('resultDesc');
+        const resultRaw = document.getElementById('resultRaw');
+
+        btn.disabled = true;
+        btn.innerText = "⏳ Inspecting via Proxy Gateway...";
+
+        // Target the destination endpoint
+        const targetUrl = 'http://127.0.0.1:8080/destination/synthetic';
+
+        try {
+            const resp = await fetch(targetUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-ARGUS-Request-ID': reqId
+                },
+                body: rawPayload
+            });
+
+            const data = await resp.json().catch(() => ({}));
+
+            if (resp.ok) {
+                resultBox.className = "result-box success";
+                resultTitle.innerHTML = "✅ 200 OK — Request ALLOWED & Forwarded!";
+                resultDesc.innerHTML = `ARGUS AI analyzed the body, verified zero mandatory security violations, and safely forwarded your request to the destination simulator.`;
+                resultRaw.innerText = JSON.stringify(data, null, 2);
+            } else if (resp.status === 403) {
+                resultBox.className = "result-box blocked";
+                resultTitle.innerHTML = "🛡️ 403 Forbidden — BLOCKED by ARGUS AI Security Policy!";
+                resultDesc.innerHTML = `ARGUS AI intercepted your data in-flight and terminated the connection! <strong>Rule: ${data.rule_ids || 'POL-MAND-SEC-001'}</strong>. The destination server never received this sensitive content!`;
+                resultRaw.innerText = JSON.stringify(data, null, 2);
+            } else {
+                resultBox.className = "result-box blocked";
+                resultTitle.innerHTML = `⚠️ HTTP ${resp.status} Response`;
+                resultDesc.innerHTML = `Response received from gateway.`;
+                resultRaw.innerText = JSON.stringify(data, null, 2);
+            }
+        } catch (err) {
+            resultBox.className = "result-box blocked";
+            resultTitle.innerHTML = "🚨 Connection Blocked or Error";
+            resultDesc.innerHTML = `The gateway terminated or reset the connection: ${err.message}`;
+            resultRaw.innerText = String(err);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "🚀 Send Request to Company Gateway";
+        }
+    }
+</script>
+
+</body>
+</html>
