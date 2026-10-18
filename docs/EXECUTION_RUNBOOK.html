@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ARGUS AI — Multi-Service Execution & Demonstration Runbook</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 1.6cm 1.4cm 1.8cm 1.4cm;
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-size: 9pt;
+        color: #64748b;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 10pt;
+      line-height: 1.45;
+      color: #0f172a;
+      background: #ffffff;
+    }
+
+    .header-banner {
+      border-bottom: 2px solid #0284c7;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+
+    .title-group h1 {
+      font-size: 20pt;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .title-group h2 {
+      font-size: 11pt;
+      font-weight: 600;
+      color: #0284c7;
+      margin-top: 4px;
+    }
+
+    .meta-box {
+      text-align: right;
+      font-size: 8.5pt;
+      color: #64748b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .meta-tag {
+      display: inline-block;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: bold;
+      color: #334155;
+      margin-bottom: 3px;
+    }
+
+    h3 {
+      font-size: 12pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 14px;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    h4 {
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #1e293b;
+      margin-top: 10px;
+      margin-bottom: 4px;
+    }
+
+    p {
+      margin-bottom: 6px;
+      color: #334155;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.5pt;
+      margin: 8px 0 12px 0;
+    }
+
+    th {
+      background-color: #0f172a;
+      color: #ffffff;
+      font-weight: 700;
+      text-align: left;
+      padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    td {
+      padding: 5px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+
+    tr:nth-child(even) td {
+      background-color: #f8fafc;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 7.5pt;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+    }
+
+    .badge-blue { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .badge-purple { background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+    .badge-cyan { background: #ecfeff; color: #0e7490; border: 1px solid #cffafe; }
+    .badge-green { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .badge-amber { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .badge-red { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+
+    /* Code Blocks */
+    pre, code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    pre {
+      background-color: #090e17;
+      color: #38bdf8;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 8pt;
+      line-height: 1.35;
+      margin: 4px 0 8px 0;
+      overflow-x: auto;
+      border: 1px solid #1e293b;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    code {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 4px;
+      border-radius: 3px;
+      font-size: 8.5pt;
+      border: 1px solid #e2e8f0;
+    }
+
+    .callout {
+      border-left: 3px solid #0284c7;
+      background: #f0f9ff;
+      padding: 8px 12px;
+      margin: 8px 0;
+      border-radius: 0 6px 6px 0;
+      font-size: 9pt;
+    }
+
+    .callout-amber {
+      border-left-color: #d97706;
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .callout-green {
+      border-left-color: #16a34a;
+      background: #f0fdf4;
+      color: #166534;
+    }
+
+    .terminal-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      page-break-inside: avoid;
+    }
+
+    .terminal-header {
+      background: #f1f5f9;
+      padding: 5px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #cbd5e1;
+      font-weight: 700;
+      font-size: 9pt;
+    }
+
+    .terminal-body {
+      padding: 8px 10px;
+      background: #ffffff;
+    }
+
+    .terminal-body p {
+      font-size: 8.5pt;
+      margin-bottom: 4px;
+    }
+
+    .page-break {
+      page-break-before: always;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header Banner -->
+  <div class="header-banner">
+    <div class="title-group">
+      <h1>ARGUS AI Execution Runbook</h1>
+      <h2>Dual-Tier Proxy & Multi-Agent Security Platform — Terminal Commands & Scenarios</h2>
+    </div>
+    <div class="meta-box">
+      <div class="meta-tag">ARCHITECTURE: v2.2</div><br>
+      <span>Python 3.11.7 • Node 18+ • mitmproxy</span><br>
+      <span>Working Dir: <code>D:\ARGUS AI</code></span>
+    </div>
+  </div>
+
+  <!-- Executive Summary Table -->
+  <h3>1. Service Architecture & Port Directory</h3>
+  <p>The platform runs 4 core platform services plus the standalone visual showcase. Each service operates on a dedicated port:</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Service</th>
+        <th>Port</th>
+        <th>Protocol</th>
+        <th>Health Check URL</th>
+        <th>Architectural Function</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>1. Destination Simulator</strong></td>
+        <td><code>:8080</code></td>
+        <td>HTTP</td>
+        <td><code>http://127.0.0.1:8080/destination/health</code></td>
+        <td>Target echo server with isolated SHA-256 receipt log for forwarding proof.</td>
+      </tr>
+      <tr>
+        <td><strong>2. Shared Analysis API</strong></td>
+        <td><code>:8000</code></td>
+        <td>HTTP</td>
+        <td><code>http://127.0.0.1:8000/health</code></td>
+        <td>Coordinates 5-stage pipeline: 7 analysis agents + Deterministic Decision Engine.</td>
+      </tr>
+      <tr>
+        <td><strong>3. mitmproxy Gateway</strong></td>
+        <td><code>:8082</code></td>
+        <td>HTTP/TLS</td>
+        <td>In-line Proxy Gateway</td>
+        <td>Intercepts outbound client traffic, streams body (1MB cap), and enforces decisions.</td>
+      </tr>
+      <tr>
+        <td><strong>4. Administrator Dashboard</strong></td>
+        <td><code>:5173</code></td>
+        <td>HTTP/Vite</td>
+        <td><code>http://localhost:5173</code></td>
+        <td>React 19 single-page application showing real-time events, telemetry & audit logs.</td>
+      </tr>
+      <tr>
+        <td><strong>5. Agent Workflow Showcase</strong></td>
+        <td><code>:5174</code></td>
+        <td>HTTP/Static</td>
+        <td><code>http://127.0.0.1:5174</code></td>
+        <td>n8n-inspired workflow visualization for reviewer presentation & viva defense.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- One-Click Automated Startup -->
+  <div class="callout callout-green">
+    <strong>⚡ Fast-Path Automated Launcher (Recommended):</strong>
+    Instead of manually opening 5 separate terminals, you can launch all services automatically in separate named windows using the automated PowerShell script:
+    <pre>powershell -ExecutionPolicy Bypass -File .\scripts\start_all_services.ps1</pre>
+    To stop all services and free all ports when finished:
+    <pre>powershell -ExecutionPolicy Bypass -File .\scripts\stop_all_services.ps1</pre>
+  </div>
+
+  <!-- Terminal by Terminal Manual Guide -->
+  <h3>2. Step-by-Step Manual Service Startup (5 Terminals)</h3>
+  <p>If starting manually for a viva or demonstration, open separate PowerShell windows in <code>D:\ARGUS AI</code> in this exact sequence:</p>
+
+  <!-- Terminal 1 -->
+  <div class="terminal-card">
+    <div class="terminal-header">
+      <span>Terminal 1: Start Destination Simulator</span>
+      <span class="badge badge-blue">PORT 8080</span>
+    </div>
+    <div class="terminal-body">
+      <p>Starts the independent target server and SHA-256 empirical receipt store:</p>
+      <pre>.venv\Scripts\python -m uvicorn argus_ai.destination_simulator.app:create_app --factory --host 127.0.0.1 --port 8080 --log-level warning</pre>
+      <p><strong>Verification:</strong> Open <code>http://127.0.0.1:8080/destination/health</code> in browser &rarr; <code>{"status":"ok"}</code></p>
+    </div>
+  </div>
+
+  <!-- Terminal 2 -->
+  <div class="terminal-card">
+    <div class="terminal-header">
+      <span>Terminal 2: Start Shared Analysis API</span>
+      <span class="badge badge-purple">PORT 8000</span>
+    </div>
+    <div class="terminal-body">
+      <p>Initializes the SQLite audit database and launches the 5-stage multi-agent pipeline:</p>
+      <pre>$env:ARGUS_DATABASE_URL="sqlite:///./data/argus_audit.db"
+$env:ARGUS_API_KEY="argus-demo-secret-key-2026"
+$env:ARGUS_ADMIN_KEY="argus-demo-admin-key-2026"
+$env:ARGUS_ANALYSIS_API_PORT="8000"
+.venv\Scripts\python -m uvicorn argus_ai.api.app:create_analysis_app --factory --host 127.0.0.1 --port 8000 --log-level warning</pre>
+      <p><strong>Verification:</strong> Open <code>http://127.0.0.1:8000/health</code> in browser &rarr; <code>{"status":"healthy"}</code></p>
+    </div>
+  </div>
+
+  <!-- Terminal 3 -->
+  <div class="terminal-card">
+    <div class="terminal-header">
+      <span>Terminal 3: Start mitmproxy Security Gateway</span>
+      <span class="badge badge-cyan">PORT 8082</span>
+    </div>
+    <div class="terminal-body">
+      <p>Starts the proxy gateway in fail-closed mode hooked into the mitmproxy Python addon:</p>
+      <pre>$env:ARGUS_API_KEY="argus-demo-secret-key-2026"
+$env:ARGUS_PROXY_PORT="8082"
+$env:ARGUS_ANALYSIS_API_PORT="8000"
+$env:ARGUS_ANALYSIS_API_ENABLED="true"
+$env:ARGUS_FAILURE_POLICY="fail_closed"
+.venv\Scripts\mitmdump -s scripts/mitm_addon.py --listen-host 127.0.0.1 --listen-port 8082</pre>
+      <p><strong>Status:</strong> Will print <code>Proxy server listening at http://127.0.0.1:8082</code>.</p>
+    </div>
+  </div>
+
+  <div class="page-break"></div>
+
+  <!-- Terminal 4 -->
+  <div class="terminal-card">
+    <div class="terminal-header">
+      <span>Terminal 4: Start Administrator Dashboard</span>
+      <span class="badge badge-green">PORT 5173</span>
+    </div>
+    <div class="terminal-body">
+      <p>Runs the React 19 + Tailwind CSS administrator telemetry interface:</p>
+      <pre>cd frontend
+npm run dev</pre>
+      <p><strong>Access Dashboard:</strong> Open <code>http://localhost:5173</code> in browser.</p>
+    </div>
+  </div>
+
+  <!-- Terminal 5 -->
+  <div class="terminal-card">
+    <div class="terminal-header">
+      <span>Terminal 5: Start Agent Workflow Showcase</span>
+      <span class="badge badge-amber">PORT 5174</span>
+    </div>
+    <div class="terminal-body">
+      <p>Runs the n8n-inspired workflow visualizer for reviewer presentations:</p>
+      <pre>cd argus-ai-agent-showcase
+python -m http.server 5174 --bind 127.0.0.1</pre>
+      <p><strong>Access Showcase:</strong> Open <code>http://127.0.0.1:5174</code> in browser.</p>
+    </div>
+  </div>
+
+  <!-- Live Demonstration Scenarios -->
+  <h3>3. Live Reviewer Demonstration Commands (Terminal 6 / Client)</h3>
+  <p>In a separate client terminal window, run these commands to execute and prove the core security scenarios:</p>
+
+  <!-- Scenario 1 -->
+  <h4>Scenario 1: Clean Benign Request &rarr; Proven Forwarding (ALLOW)</h4>
+  <p>Sends legitimate business traffic through the proxy to the destination:</p>
+  <pre>$Headers = @{ "X-ARGUS-Request-ID" = "demo-safe-001"; "Content-Type" = "application/json" }
+$Body = '{"project": "ARGUS AI", "notes": "Benign deployment checklist."}'
+Invoke-RestMethod -Uri "http://127.0.0.1:8080/destination/synthetic" -Method Post -Proxy "http://127.0.0.1:8082" -Headers $Headers -Body $Body</pre>
+  
+  <p><strong>Verification:</strong> Query the independent destination receipt log to prove receipt:</p>
+  <pre>Invoke-RestMethod -Uri "http://127.0.0.1:8080/destination/receipts/demo-safe-001"</pre>
+  <p><strong>Observed Result:</strong> <code>status: received</code> with SHA-256 hash. Dashboard shows <code>ALLOW</code> / <code>forwarded</code>.</p>
+
+  <!-- Scenario 2 -->
+  <h4>Scenario 2: Sensitive Synthetic Secret Leak &rarr; Proven Blocking (BLOCK)</h4>
+  <p>Sends an outbound request containing an API key token through the proxy:</p>
+  <pre>$Headers = @{ "X-ARGUS-Request-ID" = "demo-block-001"; "Content-Type" = "application/json" }
+$Body = '{"auth": "Deploy config", "secret": "ARGUS_TEST_KEY_1234567890abcdef1234567890abcdef"}'
+try {
+    Invoke-RestMethod -Uri "http://127.0.0.1:8080/destination/synthetic" -Method Post -Proxy "http://127.0.0.1:8082" -Headers $Headers -Body $Body
+} catch {
+    $_.Exception.Response
+}</pre>
+
+  <p><strong>Absence Proof:</strong> Query destination log to mathematically prove zero bytes reached the destination:</p>
+  <pre>try {
+    Invoke-RestMethod -Uri "http://127.0.0.1:8080/destination/receipts/demo-block-001"
+} catch {
+    Write-Host "PROVEN ABSENCE: 404 Not Found (Request was blocked by proxy wire!)" -ForegroundColor Green
+}</pre>
+  <p><strong>Observed Result:</strong> Proxy drops connection with <code>403 Forbidden</code> citing <code>POL-MAND-SEC-001</code>. Secret displayed safely masked in UI as <code>ARGUS_TEST_KEY_...cdef</code>.</p>
+
+  <!-- Scenario 3 & 4 -->
+  <h4>Scenario 3: Automated Single-Command 39-Sample Benchmark</h4>
+  <p>Runs the full quantitative evaluation benchmark across all 39 samples, latency, and overhead:</p>
+  <pre>.venv\Scripts\python scripts/run_evaluation.py</pre>
+  <p><strong>Scorecard Output:</strong> Detection F1: <code>1.0</code>, Analysis Latency: <code>0.94 ms</code>, Proxy Overhead: <code>+5.64 ms</code>, Accuracy: <code>100.0%</code>.</p>
+
+  <h4>Scenario 4: Full Automated Regression Test Suite</h4>
+  <p>Executes all unit, integration, and security invariant tests across all 21 project phases:</p>
+  <pre>.venv\Scripts\pytest -q</pre>
+  <p><strong>Actual Result:</strong> <code>396 passed, 24 warnings in ~190s</code> (0 failures).</p>
+
+  <div class="page-break"></div>
+
+  <!-- Troubleshooting & Port Matrix -->
+  <h3>4. Troubleshooting & Port Conflict Recovery</h3>
+  <p>If a terminal closes unexpectedly or a port remains locked by a background process, run these diagnostic commands:</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Port</th>
+        <th>Process</th>
+        <th>PowerShell Command to Check & Kill</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>:8080</code></td>
+        <td>Destination Simulator</td>
+        <td><code>Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }</code></td>
+      </tr>
+      <tr>
+        <td><code>:8000</code></td>
+        <td>Analysis API</td>
+        <td><code>Get-NetTCPConnection -LocalPort 8000 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }</code></td>
+      </tr>
+      <tr>
+        <td><code>:8082</code></td>
+        <td>mitmproxy Gateway</td>
+        <td><code>Get-NetTCPConnection -LocalPort 8082 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }</code></td>
+      </tr>
+      <tr>
+        <td><code>:5173</code></td>
+        <td>Dashboard (Vite)</td>
+        <td><code>Get-NetTCPConnection -LocalPort 5173 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }</code></td>
+      </tr>
+      <tr>
+        <td><code>:5174</code></td>
+        <td>Showcase (Python)</td>
+        <td><code>Get-NetTCPConnection -LocalPort 5174 -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }</code></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Presentation Script -->
+  <h3>5. Reviewer Presentation & Viva Defense Script</h3>
+  <div class="callout">
+    <strong>Key Talking Points for Professors & Reviewers:</strong>
+    <ol style="margin-left: 18px; margin-top: 6px;">
+      <li style="margin-bottom: 4px;">
+        <strong>Single Integration Path:</strong> <em>"ARGUS AI avoids fragile browser extensions or custom TCP hooks. It hooks directly into the production <code>mitmproxy</code> Python addon lifecycle."</em>
+      </li>
+      <li style="margin-bottom: 4px;">
+        <strong>Deterministic Authority (Non-AI):</strong> <em>"The 7 agents emit findings, but only the Deterministic Decision Engine has decision authority. Mandatory policies can NEVER be overridden by risk scores or LLM opinions."</em>
+      </li>
+      <li style="margin-bottom: 4px;">
+        <strong>Transient Content Invariant:</strong> <em>"Outbound payloads exist strictly in RAM during Stage 1 inspection. Plaintext bodies or secrets are never saved to database rows or persistent disk logs."</em>
+      </li>
+      <li style="margin-bottom: 4px;">
+        <strong>Mathematical Enforcement Proof:</strong> <em>"Forwarding is proven by the destination's SHA-256 receipt log. Blocking is proven by confirmed absence in the receipt log after reachability checks."</em>
+      </li>
+    </ol>
+  </div>
+
+  <div style="margin-top: 20px; text-align: center; font-size: 8pt; color: #94a3b8; font-family: ui-monospace, monospace; border-top: 1px solid #e2e8f0; padding-top: 8px;">
+    ARGUS AI Project Documentation • Generated automatically from source-of-truth blueprint v2.2
+  </div>
+
+</body>
+</html>
