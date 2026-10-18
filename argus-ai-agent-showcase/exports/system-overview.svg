@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1780 546" width="1780" height="546">
+  <defs>
+    <filter id="shadow" x="-5%" y="-5%" width="115%" height="115%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08" />
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
+    </marker>
+  </defs>
+  <!-- Background -->
+  <rect width="1780" height="546" fill="#f8fafc" />
+  
+  <!-- Header Title -->
+  <text x="50" y="32" font-family="sans-serif" font-size="16" font-weight="bold" fill="#0f172a">ARGUS AI — System Overview</text>
+  <text x="50" y="48" font-family="sans-serif" font-size="11" fill="#64748b">High-Level Architecture & Component Relationships</text>
+  
+  <!-- Wires -->
+  
+      <path d="M 290 273 C 340 273, 340 93, 390 93" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="261.5" y="173" width="157" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="340" y="186" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Inspectable Body (1MB)</text>
+      
+    
+
+      <path d="M 290 273 C 340 273, 340 273, 390 273" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="300.5" y="263" width="79" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="340" y="276" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Host & SNI</text>
+      
+    
+
+      <path d="M 290 273 C 340 273, 340 453, 390 453" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="277.75" y="353" width="124.5" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="340" y="366" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Session ID & Time</text>
+      
+    
+
+      <path d="M 630 93 C 690 93, 690 173, 750 173" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="624.5" y="123" width="131" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="690" y="136" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Sensitive Findings</text>
+      
+    
+
+      <path d="M 630 273 C 690 273, 690 173, 750 173" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="650.5" y="213" width="79" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="690" y="226" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Trust Tier</text>
+      
+    
+
+      <path d="M 630 453 C 690 453, 690 173, 750 173" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="631" y="303" width="118" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="690" y="316" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Behavioral Flags</text>
+      
+    
+
+      <path d="M 630 93 C 690 93, 690 393, 750 393" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="644" y="233" width="92" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="690" y="246" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Severity Pts</text>
+      
+    
+
+      <path d="M 630 273 C 690 273, 690 393, 750 393" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="657" y="323" width="66" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="690" y="336" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Host Pts</text>
+      
+    
+
+      <path d="M 630 453 C 690 453, 690 393, 750 393" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="644" y="413" width="92" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="690" y="426" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Velocity Pts</text>
+      
+    
+
+      <path d="M 990 173 C 1050 173, 1050 273, 1110 273" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="978" y="213" width="144" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="1050" y="226" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Mandatory Violations</text>
+      
+    
+
+      <path d="M 990 393 C 1050 393, 1050 273, 1110 273" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="968.25" y="323" width="163.5" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="1050" y="336" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Composite Score (0-100)</text>
+      
+    
+
+      <path d="M 1350 273 C 1420 273, 1420 153, 1490 153" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="1341.5" y="203" width="157" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="1420" y="216" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">Authoritative Decision</text>
+      
+    
+
+      <path d="M 1350 273 C 1420 273, 1420 393, 1490 393" fill="none" stroke="#94a3b8" stroke-width="2" marker-end="url(#arrow)" />
+      
+        <rect x="1348" y="323" width="144" height="20" rx="4" fill="#ffffff" stroke="#cbd5e1" />
+        <text x="1420" y="336" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#475569">ALLOW / WARN / BLOCK</text>
+      
+    
+  
+  <!-- Nodes -->
+  
+      <g transform="translate(50, 230)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Incoming Request Ingress</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">mitmproxy Gateway (:8082)</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">INTERCEPTOR</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+
+      <g transform="translate(390, 50)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Content Inspection Agent</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">Transient In-Memory Regex</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">STAGE 1 • PARALLEL</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+
+      <g transform="translate(390, 230)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Destination Trust Agent</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">Local Trust Catalog & Homoglyphs</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">STAGE 1 • PARALLEL</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+
+      <g transform="translate(390, 410)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Behavior / Insider-Risk Agent</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">1-Hour Sliding Window Velocity</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">STAGE 1 • PARALLEL</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+
+      <g transform="translate(750, 130)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Policy Evaluation Agent</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">Declarative Rule Matching</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">STAGE 2 • SYNTHESIS</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+
+      <g transform="translate(750, 350)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Risk Assessment Agent</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">Calibrated 0-100 Additive Score</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">STAGE 3 • SCORING</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+
+      <g transform="translate(1110, 230)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#059669" stroke-width="2" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Deterministic Decision Engine</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">Row 1-7 Precedence Switch</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">STAGE 4 • SOLE FINAL AUTHORITY</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+
+      <g transform="translate(1490, 110)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Explanation Agent</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">Rule-Grounded Audit Log</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">STAGE 5 • AUDIT</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+
+      <g transform="translate(1490, 350)">
+        <!-- Node Box -->
+        <rect width="240" height="86" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#shadow)" />
+        <rect width="240" height="32" rx="8" fill="#f8fafc" />
+        <line x1="0" y1="32" x2="240" y2="32" stroke="#f1f5f9" />
+        
+        <!-- Category Icon Box -->
+        <rect x="8" y="6" width="20" height="20" rx="4" fill="#0284c7" />
+        
+        <!-- Labels -->
+        <text x="36" y="20" font-family="sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Network Enforcement Action</text>
+        <text x="12" y="52" font-family="sans-serif" font-size="10" fill="#64748b">mitmproxy & Receipt Proof</text>
+        
+        <!-- Badge -->
+        <rect x="12" y="62" width="120" height="16" rx="4" fill="#f1f5f9" />
+        <text x="18" y="74" font-family="monospace" font-size="9" font-weight="bold" fill="#475569">ENFORCEMENT GATE</text>
+        
+        <!-- Ports -->
+        <circle cx="0" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+        <circle cx="240" cy="43" r="4" fill="#ffffff" stroke="#64748b" stroke-width="2" />
+      </g>
+    
+</svg>
