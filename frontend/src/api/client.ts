@@ -2,6 +2,10 @@ import type {
   EventDetail,
   EventQueryParams,
   EventQueryResponse,
+  GatewayFileSubmitPayload,
+  GatewayHealth,
+  GatewaySubmitPayload,
+  GatewaySubmitResult,
   PolicyConfig,
   SystemStatus,
 } from '../types';
@@ -128,4 +132,54 @@ export async function fetchSystemStatus(): Promise<SystemStatus> {
   }
 
   return response.json();
+}
+
+async function parseJsonOrThrow<T>(response: Response, fallbackMessage: string): Promise<T> {
+  if (!response.ok) {
+    let errorDetail = `${fallbackMessage} (HTTP ${response.status})`;
+    try {
+      const errJson = await response.json();
+      errorDetail = errJson.detail || errorDetail;
+    } catch {
+      // ignore non-JSON error responses
+    }
+    throw new ApiError(errorDetail, response.status);
+  }
+  return response.json();
+}
+
+export async function fetchGatewayHealth(): Promise<GatewayHealth> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/gateway/health`, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+  });
+  return parseJsonOrThrow<GatewayHealth>(response, 'Failed to check gateway health');
+}
+
+export async function submitGatewayActivity(
+  payload: GatewaySubmitPayload
+): Promise<GatewaySubmitResult> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/gateway/submit`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<GatewaySubmitResult>(response, 'Gateway submission failed');
+}
+
+export async function submitGatewayFile(
+  payload: GatewayFileSubmitPayload
+): Promise<GatewaySubmitResult> {
+  const response = await fetch(`${getApiBaseUrl()}/api/v1/gateway/submit-file`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<GatewaySubmitResult>(response, 'Gateway file upload failed');
 }

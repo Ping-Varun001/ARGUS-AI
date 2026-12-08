@@ -2,31 +2,42 @@ import { useState, useEffect } from 'react';
 import { Navbar, type NavTab } from './components/Navbar';
 import { EventsPage } from './pages/EventsPage';
 import { EventDetailPage } from './pages/EventDetailPage';
+import { LiveActivityPage } from './pages/LiveActivityPage';
 import { PolicyRulesPage } from './pages/PolicyRulesPage';
 import { SystemStatusPage } from './pages/SystemStatusPage';
+import { fetchGatewayHealth } from './api/client';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('events');
+  const [activeTab, setActiveTab] = useState<NavTab>('activity');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [systemConnected, setSystemConnected] = useState<boolean>(true);
+  const [gatewayConnected, setGatewayConnected] = useState<boolean | undefined>(undefined);
 
-  // Check health on mount
+  // Check API and mitmproxy Gateway health on mount and periodically
   useEffect(() => {
     const checkHealth = async () => {
       try {
         const res = await fetch('/health');
         if (res.ok) {
           setSystemConnected(true);
+          try {
+            const gw = await fetchGatewayHealth();
+            setGatewayConnected(gw.gateway_available);
+          } catch {
+            setGatewayConnected(false);
+          }
         } else {
           setSystemConnected(false);
+          setGatewayConnected(false);
         }
       } catch {
         setSystemConnected(false);
+        setGatewayConnected(false);
       }
     };
 
     checkHealth();
-    const interval = setInterval(checkHealth, 30000);
+    const interval = setInterval(checkHealth, 15000);
     return () => clearInterval(interval);
   }, []);
 
@@ -35,18 +46,24 @@ export function App() {
     setSelectedEventId(null); // Return to list view on tab switch
   };
 
+  const handleInspectEvent = (eventId: string) => {
+    setActiveTab('events');
+    setSelectedEventId(eventId);
+  };
+
   return (
-    <div className="min-h-screen bg-[#0B0F17] text-gray-200 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#0d0d0d] text-[#ececec] flex flex-col font-sans">
       {/* Top Navigation */}
       <Navbar
         activeTab={activeTab}
         onTabChange={handleTabChange}
         systemConnected={systemConnected}
+        gatewayConnected={gatewayConnected}
         environment="development"
       />
 
       {/* Main Content Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6">
         {activeTab === 'events' && (
           <>
             {selectedEventId ? (
@@ -60,18 +77,20 @@ export function App() {
           </>
         )}
 
+        {activeTab === 'activity' && (
+          <LiveActivityPage onInspectEvent={handleInspectEvent} />
+        )}
+
         {activeTab === 'policy' && <PolicyRulesPage />}
 
         {activeTab === 'status' && <SystemStatusPage />}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-gray-800/80 bg-gray-950/60 py-4 text-center text-xs text-gray-500">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>ARGUS AI — Enterprise Zero-Trust Proxy Security Gateway</span>
-          <span className="font-mono text-[11px] text-gray-500">
-            Tripartite Status Separation: Policy Decision · Inspection Status · Enforcement Outcome
-          </span>
+      {/* Minimal Footer */}
+      <footer className="border-t border-white/10 bg-[#0d0d0d] py-3 text-center text-[11px] text-[#666666]">
+        <div className="max-w-6xl mx-auto px-4 flex items-center justify-between">
+          <span>ARGUS AI</span>
+          <span>Security Gateway</span>
         </div>
       </footer>
     </div>

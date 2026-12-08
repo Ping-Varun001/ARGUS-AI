@@ -82,7 +82,7 @@ class ProxyServer:
 
         self.confdir = confdir
         self.ssl_insecure = ssl_insecure
-        self.addon = addon or ArgusProxyAdapter(settings=self.settings)
+        self.addon = addon or ArgusProxyAdapter(settings=self.settings, listen_port=self.port)
         self.loop: asyncio.AbstractEventLoop | None = None
         self.master: DumpMaster | None = None
         self.thread: threading.Thread | None = None

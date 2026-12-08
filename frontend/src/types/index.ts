@@ -159,7 +159,66 @@ export interface SystemStatus {
   database_connected: boolean;
   audit_db_enabled: boolean;
   total_persisted_events: number;
+  gateway_available?: boolean;
+  gateway_host?: string;
+  gateway_port?: number;
+  destination_available?: boolean;
+  destination_port?: number;
   registered_agents_count: number;
   registered_agents: RegisteredAgentStatus[];
+  timestamp_utc: string;
+}
+
+export interface GatewayHealth {
+  gateway_available: boolean;
+  gateway_host: string;
+  gateway_port: number;
+  gateway_status: string;
+  destination_available: boolean;
+  destination_host: string;
+  destination_port: number;
+  analysis_api_status: string;
+  failure_policy: string;
+  error_detail: string | null;
+  timestamp_utc: string;
+}
+
+export interface GatewaySubmitPayload {
+  request_id?: string;
+  session_id?: string;
+  destination_host: string;
+  path?: string;
+  method?: 'POST' | 'GET';
+  content_type?: string;
+  payload: string;
+}
+
+export interface GatewayFileSubmitPayload {
+  request_id?: string;
+  session_id?: string;
+  destination_host: string;
+  filename: string;
+  file_mime_type: string;
+  content_base64: string;
+}
+
+export interface GatewaySubmitResult {
+  correlation_id: string;
+  event_id: string | null;
+  destination_host: string;
+  proxy_http_status: number;
+  policy_decision: PolicyDecision | null;
+  inspection_status: InspectionStatus | null;
+  enforcement_status: EnforcementStatus | null;
+  risk_score: number | null;
+  risk_level: RiskLevel | null;
+  matched_rule_ids: string[];
+  reason_codes: string[];
+  explanation: string | null;
+  warning_header: string | null;
+  destination_receipt_status: string;
+  destination_receipt_sha256: string | null;
+  destination_receipt_bytes: number | null;
+  gateway_response_detail: Record<string, unknown>;
   timestamp_utc: string;
 }
