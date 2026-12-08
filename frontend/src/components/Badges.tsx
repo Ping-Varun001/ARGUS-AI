@@ -19,7 +19,7 @@ export const DecisionBadge: React.FC<{ decision: PolicyDecision | null | undefin
     return (
       <span
         aria-label="Decision Pending"
-        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-400 border border-gray-700"
+        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#212121] text-[#9b9b9b] border border-white/10"
       >
         PENDING
       </span>
@@ -31,39 +31,39 @@ export const DecisionBadge: React.FC<{ decision: PolicyDecision | null | undefin
     { bg: string; text: string; border: string; icon: React.ReactNode; label: string }
   > = {
     ALLOW: {
-      bg: 'bg-emerald-950/70',
+      bg: 'bg-emerald-500/10',
       text: 'text-emerald-300',
-      border: 'border-emerald-600/80',
+      border: 'border-emerald-500/25',
       icon: <ShieldCheck className="w-3.5 h-3.5 mr-1 text-emerald-400" />,
       label: 'ALLOW',
     },
     WARN: {
-      bg: 'bg-amber-950/70',
+      bg: 'bg-amber-500/10',
       text: 'text-amber-300',
-      border: 'border-amber-600/80',
+      border: 'border-amber-500/25',
       icon: <AlertTriangle className="w-3.5 h-3.5 mr-1 text-amber-400" />,
       label: 'WARN',
     },
     BLOCK: {
-      bg: 'bg-rose-950/70',
+      bg: 'bg-rose-500/10',
       text: 'text-rose-300',
-      border: 'border-rose-600/80',
+      border: 'border-rose-500/25',
       icon: <ShieldAlert className="w-3.5 h-3.5 mr-1 text-rose-400" />,
       label: 'BLOCK',
     },
     ESCALATE: {
-      bg: 'bg-purple-950/70',
-      text: 'text-purple-300',
-      border: 'border-purple-600/80',
-      icon: <ArrowUpRight className="w-3.5 h-3.5 mr-1 text-purple-400" />,
+      bg: 'bg-orange-500/10',
+      text: 'text-orange-300',
+      border: 'border-orange-500/25',
+      icon: <ArrowUpRight className="w-3.5 h-3.5 mr-1 text-orange-400" />,
       label: 'ESCALATE',
     },
   };
 
   const c = configs[decision] || {
-    bg: 'bg-gray-800',
-    text: 'text-gray-300',
-    border: 'border-gray-700',
+    bg: 'bg-[#212121]',
+    text: 'text-[#ececec]',
+    border: 'border-white/10',
     icon: null,
     label: decision,
   };
@@ -98,60 +98,60 @@ export const EnforcementBadge: React.FC<{ status: EnforcementStatus | null | und
     { bg: string; text: string; border: string; icon: React.ReactNode; label: string }
   > = {
     forwarded: {
-      bg: 'bg-blue-950/60',
-      text: 'text-blue-300',
-      border: 'border-blue-500/50',
-      icon: <Send className="w-3.5 h-3.5 mr-1 text-blue-400" />,
+      bg: 'bg-[#212121]',
+      text: 'text-[#ececec]',
+      border: 'border-white/10',
+      icon: <Send className="w-3.5 h-3.5 mr-1 text-emerald-400" />,
       label: 'Forwarded',
     },
     forwarded_with_warning: {
-      bg: 'bg-amber-950/60',
+      bg: 'bg-amber-500/10',
       text: 'text-amber-300',
-      border: 'border-amber-500/50',
+      border: 'border-amber-500/25',
       icon: <AlertTriangle className="w-3.5 h-3.5 mr-1 text-amber-400" />,
       label: 'Forwarded w/ Warning',
     },
     blocked: {
-      bg: 'bg-red-950/60',
-      text: 'text-red-300',
-      border: 'border-red-500/50',
-      icon: <Ban className="w-3.5 h-3.5 mr-1 text-red-400" />,
+      bg: 'bg-rose-500/10',
+      text: 'text-rose-300',
+      border: 'border-rose-500/25',
+      icon: <Ban className="w-3.5 h-3.5 mr-1 text-rose-400" />,
       label: 'Blocked (Dropped)',
     },
     warning_returned: {
-      bg: 'bg-yellow-950/60',
+      bg: 'bg-yellow-500/10',
       text: 'text-yellow-300',
-      border: 'border-yellow-500/50',
+      border: 'border-yellow-500/25',
       icon: <AlertTriangle className="w-3.5 h-3.5 mr-1 text-yellow-400" />,
       label: 'Warning Returned',
     },
     escalated: {
-      bg: 'bg-indigo-950/60',
-      text: 'text-indigo-300',
-      border: 'border-indigo-500/50',
-      icon: <Radio className="w-3.5 h-3.5 mr-1 text-indigo-400" />,
+      bg: 'bg-orange-500/10',
+      text: 'text-orange-300',
+      border: 'border-orange-500/25',
+      icon: <Radio className="w-3.5 h-3.5 mr-1 text-orange-400" />,
       label: 'Escalated (Held)',
     },
     enforcement_failed: {
-      bg: 'bg-rose-950/90',
+      bg: 'bg-rose-500/15',
       text: 'text-rose-200',
-      border: 'border-rose-400 ring-1 ring-rose-500',
+      border: 'border-rose-500/40',
       icon: <AlertOctagon className="w-3.5 h-3.5 mr-1 text-rose-300" />,
       label: 'Enforcement Failed',
     },
     not_applicable: {
-      bg: 'bg-slate-900',
-      text: 'text-slate-400',
-      border: 'border-slate-800',
+      bg: 'bg-[#171717]',
+      text: 'text-[#9b9b9b]',
+      border: 'border-white/10',
       icon: null,
       label: 'N/A',
     },
   };
 
   const c = configs[status] || {
-    bg: 'bg-gray-800',
-    text: 'text-gray-400',
-    border: 'border-gray-700',
+    bg: 'bg-[#212121]',
+    text: 'text-[#9b9b9b]',
+    border: 'border-white/10',
     icon: null,
     label: status,
   };
@@ -177,59 +177,59 @@ export const InspectionBadge: React.FC<{ status: InspectionStatus | null | undef
     { bg: string; text: string; border: string; label: string }
   > = {
     inspected: {
-      bg: 'bg-cyan-950/60',
-      text: 'text-cyan-300',
-      border: 'border-cyan-600/40',
+      bg: 'bg-[#212121]',
+      text: 'text-[#ececec]',
+      border: 'border-white/10',
       label: 'Inspected',
     },
     metadata_only: {
-      bg: 'bg-amber-950/50',
+      bg: 'bg-amber-500/10',
       text: 'text-amber-300',
-      border: 'border-amber-600/40',
+      border: 'border-amber-500/25',
       label: 'Metadata Only (CONNECT)',
     },
     unsupported_content_type: {
-      bg: 'bg-orange-950/50',
+      bg: 'bg-orange-500/10',
       text: 'text-orange-300',
-      border: 'border-orange-600/40',
+      border: 'border-orange-500/25',
       label: 'Unsupported Content-Type',
     },
     unsupported_protocol: {
-      bg: 'bg-yellow-950/50',
+      bg: 'bg-yellow-500/10',
       text: 'text-yellow-300',
-      border: 'border-yellow-600/40',
+      border: 'border-yellow-500/25',
       label: 'Unsupported Protocol',
     },
     body_too_large: {
-      bg: 'bg-red-950/50',
-      text: 'text-red-300',
-      border: 'border-red-600/40',
+      bg: 'bg-rose-500/10',
+      text: 'text-rose-300',
+      border: 'border-rose-500/25',
       label: 'Body Too Large',
     },
     extraction_failed: {
-      bg: 'bg-red-950/60',
-      text: 'text-red-300',
-      border: 'border-red-600/50',
+      bg: 'bg-rose-500/10',
+      text: 'text-rose-300',
+      border: 'border-rose-500/25',
       label: 'Extraction Failed',
     },
     not_attempted: {
-      bg: 'bg-gray-900',
-      text: 'text-gray-400',
-      border: 'border-gray-800',
+      bg: 'bg-[#171717]',
+      text: 'text-[#9b9b9b]',
+      border: 'border-white/10',
       label: 'Not Attempted',
     },
     analysis_unavailable: {
-      bg: 'bg-purple-950/60',
-      text: 'text-purple-300',
-      border: 'border-purple-600/40',
+      bg: 'bg-orange-500/10',
+      text: 'text-orange-300',
+      border: 'border-orange-500/25',
       label: 'Analysis Unavailable',
     },
   };
 
   const c = configs[status] || {
-    bg: 'bg-gray-800',
-    text: 'text-gray-300',
-    border: 'border-gray-700',
+    bg: 'bg-[#212121]',
+    text: 'text-[#ececec]',
+    border: 'border-white/10',
     label: status,
   };
 

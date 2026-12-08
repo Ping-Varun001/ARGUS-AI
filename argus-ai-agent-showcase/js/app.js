@@ -1,4 +1,4 @@
-/**
+﻿/**
  * ARGUS AI — Workflow Visualization Controller
  * Handles SVG canvas rendering, smooth Bezier curves, pan/zoom, node selection, and exports.
  */
@@ -96,10 +96,10 @@
     const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
     defs.innerHTML = `
       <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#525252" />
       </marker>
       <marker id="arrow-selected" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#ececec" />
       </marker>
     `;
     elements.connectionsSvg.appendChild(defs);
@@ -505,13 +505,14 @@
     const svgContent = `
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
         <style>
-          .bg { fill: #f8fafc; }
-          .node { fill: #ffffff; stroke: #e2e8f0; rx: 8px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.06)); }
-          .node-title { font-family: sans-serif; font-size: 13px; font-weight: bold; fill: #0f172a; }
-          .node-sub { font-family: sans-serif; font-size: 10px; fill: #64748b; }
-          .badge { font-family: monospace; font-size: 9px; font-weight: bold; fill: #475569; }
-          .wire { fill: none; stroke: #94a3b8; stroke-width: 2px; }
-          .wire-label { font-family: sans-serif; font-size: 9px; fill: #475569; }
+          .bg { fill: #0d0d0d; }
+          .node { fill: #171717; stroke: rgba(255,255,255,0.14); rx: 8px; }
+          .node-title { font-family: sans-serif; font-size: 13px; font-weight: bold; fill: #ececec; }
+          .node-sub { font-family: sans-serif; font-size: 10px; fill: #9b9b9b; }
+          .badge { font-family: monospace; font-size: 9px; font-weight: bold; fill: #9b9b9b; }
+          .wire-path { fill: none; stroke: #404040; stroke-width: 2px; }
+          .wire-label-rect { fill: #171717; stroke: rgba(255,255,255,0.14); rx: 4px; }
+          .wire-label-text { font-family: sans-serif; font-size: 9px; fill: #b4b4b4; text-anchor: middle; dominant-baseline: central; }
         </style>
         <rect width="${width}" height="${height}" class="bg" />
         <g transform="translate(${-minX + padding}, ${-minY + padding})">
@@ -521,7 +522,7 @@
               <rect width="${NODE_WIDTH}" height="${NODE_HEIGHT}" class="node" />
               <text x="44" y="30" class="node-title">${escapeHtml(n.label)}</text>
               <text x="44" y="46" class="node-sub">${escapeHtml(n.sublabel)}</text>
-              <rect x="12" y="58" width="100" height="18" rx="4" fill="#f1f5f9" />
+              <rect x="12" y="58" width="100" height="18" rx="4" fill="#212121" />
               <text x="18" y="70" class="badge">${escapeHtml(n.badge)}</text>
             </g>
           `).join("")}
@@ -562,12 +563,12 @@
     ctx.scale(2, 2);
 
     // Draw background
-    ctx.fillStyle = "#f8fafc";
+    ctx.fillStyle = "#0d0d0d";
     ctx.fillRect(0, 0, width, height);
 
     // Draw title
     ctx.font = "bold 16px sans-serif";
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#ececec";
     ctx.fillText(`ARGUS AI — ${workflow.name}`, padding, 32);
 
     // Render node boxes
@@ -576,8 +577,8 @@
       const y = n.y - minY + padding;
 
       // Card shadow & box
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#cbd5e1";
+      ctx.fillStyle = "#171717";
+      ctx.strokeStyle = "#2f2f2f";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.roundRect(x, y, NODE_WIDTH, NODE_HEIGHT, 8);
@@ -586,22 +587,22 @@
 
       // Title
       ctx.font = "bold 12px sans-serif";
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = "#ececec";
       ctx.fillText(n.label, x + 14, y + 28);
 
       // Subtitle
       ctx.font = "10px sans-serif";
-      ctx.fillStyle = "#64748b";
+      ctx.fillStyle = "#9b9b9b";
       ctx.fillText(n.sublabel, x + 14, y + 46);
 
       // Badge
-      ctx.fillStyle = "#f1f5f9";
+      ctx.fillStyle = "#212121";
       ctx.beginPath();
       ctx.roundRect(x + 14, y + 56, 120, 18, 4);
       ctx.fill();
 
       ctx.font = "bold 9px monospace";
-      ctx.fillStyle = "#475569";
+      ctx.fillStyle = "#9b9b9b";
       ctx.fillText(n.badge, x + 20, y + 69);
     });
 

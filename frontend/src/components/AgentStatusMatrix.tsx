@@ -1,19 +1,61 @@
 import React from 'react';
 import type { AgentRun } from '../types';
-import { CheckCircle2, Clock, XCircle, MinusCircle, AlertCircle } from 'lucide-react';
+import { CheckCircle2, Clock, XCircle, MinusCircle, GitBranch } from 'lucide-react';
 
 interface AgentStatusMatrixProps {
   agentRuns: AgentRun[];
 }
 
 const FIXED_PIPELINE_AGENTS = [
-  { name: 'content_inspection_agent', label: 'Content Inspection', stage: 1, optional: false },
-  { name: 'destination_trust_agent', label: 'Destination Trust', stage: 1, optional: false },
-  { name: 'behavior_risk_agent', label: 'Behavior / Insider-Risk', stage: 1, optional: true },
-  { name: 'policy_evaluation_agent', label: 'Policy Evaluation', stage: 2, optional: false },
-  { name: 'risk_assessment_agent', label: 'Risk Assessment', stage: 3, optional: false },
-  { name: 'llm_assisted_agent', label: 'LLM-Assisted Semantic', stage: 3, optional: true },
-  { name: 'explanation_agent', label: 'Explanation Synthesis', stage: 5, optional: false },
+  {
+    name: 'content_inspection_agent',
+    label: 'Content Inspection',
+    stage: 1,
+    desc: 'Scans payload text for secrets, PII, and policy triggers.',
+    optional: false,
+  },
+  {
+    name: 'destination_trust_agent',
+    label: 'Destination Trust',
+    stage: 1,
+    desc: 'Classifies target domain against trust & lookalike lists.',
+    optional: false,
+  },
+  {
+    name: 'behavior_risk_agent',
+    label: 'Behavior / Insider-Risk',
+    stage: 1,
+    desc: 'Evaluates session request burst & anomaly history.',
+    optional: true,
+  },
+  {
+    name: 'policy_evaluation_agent',
+    label: 'Policy Evaluation',
+    stage: 2,
+    desc: 'Matches findings against mandatory & advisory rules.',
+    optional: false,
+  },
+  {
+    name: 'risk_assessment_agent',
+    label: 'Risk Assessment',
+    stage: 3,
+    desc: 'Computes composite 0–100 score and risk tier.',
+    optional: false,
+  },
+  {
+    name: 'llm_assisted_agent',
+    label: 'LLM-Assisted Semantic',
+    stage: 3,
+    desc: 'Optional supplemental semantic classification signal.',
+    optional: true,
+  },
+  {
+    name: 'explanation_agent',
+    label: 'Explanation Synthesis',
+    stage: 5,
+    desc: 'Builds rule-grounded audit summary for reviewers.',
+    optional: false,
+  },
 ];
 
 export const AgentStatusMatrix: React.FC<AgentStatusMatrixProps> = ({ agentRuns }) => {
@@ -22,121 +64,130 @@ export const AgentStatusMatrix: React.FC<AgentStatusMatrixProps> = ({ agentRuns 
     runsByName.set(run.agent_name, run);
   }
 
+  const completedCount = FIXED_PIPELINE_AGENTS.filter(
+    (def) => runsByName.get(def.name)?.status === 'completed'
+  ).length;
+  const totalLatency = agentRuns.reduce((acc, r) => acc + (r.latency_ms ?? 0), 0);
+
   return (
-    <div className="bg-gray-900/60 border border-gray-800 rounded-lg overflow-hidden shadow-sm">
-      <div className="px-4 py-3 bg-gray-900 border-b border-gray-800 flex items-center justify-between">
+    <div className="bg-[#171717] border border-white/10 rounded-2xl p-5 space-y-4">
+      {/* Section Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center space-x-2">
-          <span className="font-semibold text-sm text-gray-200">5-Stage Multi-Agent Pipeline</span>
-          <span className="text-xs text-gray-400 bg-gray-800 px-2 py-0.5 rounded font-mono">
-            7 Fixed Agents
-          </span>
+          <GitBranch className="w-4 h-4 text-[#9b9b9b]" />
+          <h3 className="text-sm font-semibold text-[#ececec]">5-Stage Multi-Agent Pipeline</h3>
         </div>
-        <span className="text-xs text-gray-400">
-          Executed in strict staged dependency order
-        </span>
+        <div className="text-xs text-[#9b9b9b] font-mono">
+          {completedCount} / {FIXED_PIPELINE_AGENTS.length} Completed
+          {totalLatency > 0 ? ` · ${totalLatency.toFixed(1)} ms` : ''}
+        </div>
       </div>
 
-      <div className="divide-y divide-gray-800/60">
-        {FIXED_PIPELINE_AGENTS.map((def) => {
+      {/* 2-Column Step Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {FIXED_PIPELINE_AGENTS.map((def, idx) => {
           const run = runsByName.get(def.name);
           const status = run ? run.status : 'skipped';
 
-          let statusBadge = (
+          let icon = <MinusCircle className="w-4 h-4 text-[#7a7a7a] shrink-0 mt-0.5" />;
+          let pill = (
             <span
               aria-label={`${def.name}: Skipped / Not Run`}
-              className="inline-flex items-center text-xs font-medium text-gray-400 bg-gray-800/80 px-2 py-0.5 rounded border border-gray-700"
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#9b9b9b] bg-[#1e1e1e] px-2.5 py-0.5 rounded-full border border-white/10 shrink-0"
             >
-              <MinusCircle className="w-3 h-3 mr-1 text-gray-400" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#7a7a7a]" />
               Skipped
             </span>
           );
 
           if (status === 'completed') {
-            statusBadge = (
+            icon = <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />;
+            pill = (
               <span
                 aria-label={`${def.name}: Completed`}
-                className="inline-flex items-center text-xs font-semibold text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/50"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/25 shrink-0"
               >
-                <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-400" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 Completed
               </span>
             );
           } else if (status === 'timed_out') {
-            statusBadge = (
+            icon = <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />;
+            pill = (
               <span
                 aria-label={`${def.name}: Timed Out`}
-                className="inline-flex items-center text-xs font-semibold text-amber-300 bg-amber-950/80 px-2 py-0.5 rounded border border-amber-600/70"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/25 shrink-0"
               >
-                <Clock className="w-3 h-3 mr-1 text-amber-400" />
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                 Timed Out
               </span>
             );
           } else if (status === 'failed') {
-            statusBadge = (
+            icon = <XCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />;
+            pill = (
               <span
                 aria-label={`${def.name}: Failed`}
-                className="inline-flex items-center text-xs font-semibold text-rose-300 bg-rose-950/80 px-2 py-0.5 rounded border border-rose-600/70"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-rose-300 bg-rose-500/10 px-2.5 py-0.5 rounded-full border border-rose-500/25 shrink-0"
               >
-                <XCircle className="w-3 h-3 mr-1 text-rose-400" />
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
                 Failed
               </span>
             );
           }
 
+          const subtitle =
+            run && run.limitations && run.limitations.length > 0
+              ? run.limitations.join(' · ')
+              : def.desc;
+
           return (
             <div
               key={def.name}
               data-testid={`agent-row-${def.name}`}
-              className="p-3.5 hover:bg-gray-850/50 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-2"
+              className="p-3.5 bg-[#111111] border border-white/10 rounded-xl flex flex-col justify-between gap-2.5 hover:border-white/20 transition-colors"
             >
-              <div className="flex-1">
-                <div className="flex items-center space-x-2">
-                  <span className="text-xs font-mono font-bold text-indigo-400 bg-indigo-950/60 border border-indigo-900/40 px-1.5 py-0.5 rounded">
-                    Stage {def.stage}
-                  </span>
-                  <span className="text-sm font-semibold text-gray-200">{def.label}</span>
-                  {def.optional && (
-                    <span className="text-[10px] text-gray-400 border border-gray-700/60 px-1.5 py-0.2 rounded font-mono">
-                      optional
-                    </span>
-                  )}
-                  <span className="text-xs text-gray-500 font-mono hidden lg:inline">
-                    ({def.name})
-                  </span>
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start space-x-2.5 min-w-0">
+                  {icon}
+                  <div className="min-w-0">
+                    <div className="flex items-center flex-wrap gap-1.5">
+                      <span className="text-xs font-mono text-[#7a7a7a]">{idx + 1}.</span>
+                      <span className="text-xs font-semibold text-[#ececec]">
+                        {def.label}
+                      </span>
+                      <span className="text-[10px] text-[#7a7a7a] bg-[#1c1c1c] px-1.5 py-0.5 rounded border border-white/5">
+                        Stage {def.stage}
+                      </span>
+                      {def.optional && (
+                        <span className="text-[10px] text-[#7a7a7a]">optional</span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[#9b9b9b] mt-1 leading-snug line-clamp-2">
+                      {subtitle}
+                    </p>
+                  </div>
                 </div>
 
-                {run && run.reason_codes && run.reason_codes.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {run.reason_codes.map((rc, idx) => (
+                {pill}
+              </div>
+
+              {(run?.reason_codes?.length || run?.latency_ms !== undefined) && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/5">
+                  <div className="flex flex-wrap gap-1 min-w-0">
+                    {(run?.reason_codes || []).map((rc, rIdx) => (
                       <span
-                        key={idx}
-                        className="text-[11px] font-mono bg-gray-800 text-gray-300 px-1.5 py-0.5 rounded border border-gray-700/60"
+                        key={rIdx}
+                        className="text-[10px] font-mono bg-[#1a1a1a] text-[#b4b4b4] px-1.5 py-0.5 rounded border border-white/10"
                       >
                         {rc}
                       </span>
                     ))}
                   </div>
-                )}
-
-                {run && run.limitations && run.limitations.length > 0 && (
-                  <div className="mt-1 flex items-start gap-1 text-[11px] text-gray-400 italic">
-                    <AlertCircle className="w-3 h-3 text-gray-500 mt-0.5 flex-shrink-0" />
-                    <span>{run.limitations.join(' | ')}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex items-center space-x-4 self-end md:self-center">
-                <div className="text-right">
-                  <div className="text-xs font-mono text-gray-400">
+                  <span className="text-[11px] font-mono text-[#7a7a7a] shrink-0">
                     {run && run.latency_ms !== null ? `${run.latency_ms.toFixed(1)}ms` : '—'}
-                  </div>
-                  <div className="text-[10px] text-gray-500 font-mono">
-                    v{run ? run.schema_version : '1.0.0'}
-                  </div>
+                  </span>
                 </div>
-                <div>{statusBadge}</div>
-              </div>
+              )}
             </div>
           );
         })}

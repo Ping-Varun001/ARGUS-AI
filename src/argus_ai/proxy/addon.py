@@ -44,8 +44,10 @@ class ArgusProxyAdapter:
         enable_analysis: bool | None = None,
         analysis_client: httpx.AsyncClient | None = None,
         enforcement_logger: EnforcementLogger | None = None,
+        listen_port: int | None = None,
     ) -> None:
         self.settings = settings or get_settings()
+        self._listen_port = listen_port if listen_port is not None else self.settings.proxy_port
         self.request_id_header = getattr(self.settings, "request_id_header", REQUEST_ID_HEADER)
         self.session_id_header = getattr(self.settings, "session_id_header", "X-ARGUS-Session-ID")
 
@@ -154,19 +156,79 @@ class ArgusProxyAdapter:
         if not flow.request:
             return False
 
+        if flow.request.headers.get("X-ARGUS-Route-Simulator", "").lower() == "true":
+            return True
+
         host = flow.request.host.lower()
         port = str(flow.request.port)
         host_port = f"{host}:{port}"
 
         return host in self._intercept_hosts or host_port in self._intercept_hosts
 
+    def _handle_direct_gateway_request(self, flow: http.HTTPFlow) -> bool:
+        """Prevent proxy self-loops when a browser hits the gateway port directly.
+
+        Returns True if the response was handled directly (e.g., /gateway/health).
+        Otherwise rewrites self-targeting requests to the configured destination
+        so they still traverse the full inspection and enforcement pipeline.
+        """
+        if not flow.request or flow.request.method == "CONNECT":
+            return False
+
+        host = (flow.request.host or "").lower()
+        if host not in ("127.0.0.1", "localhost"):
+            return False
+
+        if flow.request.port != self._listen_port:
+            return False
+
+        if self._listen_port == self.settings.destination_port:
+            return False
+
+        clean_path = (flow.request.path or "/").split("?")[0]
+        if clean_path in ("/health", "/gateway/health"):
+            flow.metadata["argus_in_scope"] = False
+            body = {
+                "status": "healthy",
+                "service": "mitmproxy_gateway",
+                "listen_port": self._listen_port,
+                "analysis_enabled": self.enable_analysis,
+                "failure_policy": self.settings.failure_policy,
+            }
+            flow.response = http.Response.make(
+                200,
+                json.dumps(body).encode("utf-8"),
+                {
+                    "Content-Type": "application/json",
+                    "Access-Control-Allow-Origin": "*",
+                },
+            )
+            return True
+
+        # Route direct gateway visits (e.g. http://127.0.0.1:8082/ or /portal)
+        # to the controlled destination simulator instead of looping back to self.
+        flow.request.host = self.settings.destination_host
+        flow.request.port = self.settings.destination_port
+        if clean_path == "/":
+            flow.request.path = "/portal"
+        return False
+
     def running(self) -> None:
         """mitmproxy lifecycle hook: proxy server is running and ready."""
         self.is_running = True
+        try:
+            import mitmproxy.ctx
+
+            opts = getattr(mitmproxy.ctx, "options", None)
+            ctx_port = getattr(opts, "listen_port", None)
+            if isinstance(ctx_port, int) and ctx_port > 0:
+                self._listen_port = ctx_port
+        except Exception:
+            pass
         logger.info(
             "ARGUS AI Proxy Gateway started on %s:%s [scope=%d hosts, analysis_enabled=%s]",
             self.settings.proxy_host,
-            self.settings.proxy_port,
+            self._listen_port,
             len(self._intercept_hosts),
             self.enable_analysis,
         )
@@ -319,6 +381,9 @@ class ArgusProxyAdapter:
 
     async def request(self, flow: http.HTTPFlow) -> None:
         """mitmproxy request hook: normalizes request, calls analysis, and enforces policy."""
+        if self._handle_direct_gateway_request(flow):
+            return
+
         if not self.is_in_scope(flow):
             flow.metadata["argus_in_scope"] = False
             logger.debug(
@@ -327,6 +392,12 @@ class ArgusProxyAdapter:
                 flow.request.url if flow.request else "UNKNOWN",
             )
             return
+
+        route_simulator = (
+            flow.request.headers.get("X-ARGUS-Route-Simulator", "").lower() == "true"
+        )
+        if "X-ARGUS-Route-Simulator" in flow.request.headers:
+            del flow.request.headers["X-ARGUS-Route-Simulator"]
 
         flow.metadata["argus_in_scope"] = True
         self._requests_handled += 1
@@ -364,6 +435,9 @@ class ArgusProxyAdapter:
 
         # Handle Deterministic Policy Decisions
         if analysis.policy_decision == PolicyDecision.ALLOW:
+            if route_simulator:
+                flow.request.host = self.settings.destination_host
+                flow.request.port = self.settings.destination_port
             entry = EnforcementLogEntry(
                 event_id=event.event_id,
                 correlation_id=event.correlation_id,
@@ -420,6 +494,9 @@ class ArgusProxyAdapter:
             self.enforcement_logger.log(entry)
 
         elif analysis.policy_decision == PolicyDecision.WARN:
+            if route_simulator:
+                flow.request.host = self.settings.destination_host
+                flow.request.port = self.settings.destination_port
             # Per confirmed D5: forwarded_with_warning (forward + flag + header)
             self._requests_warned += 1
             warning_header = (

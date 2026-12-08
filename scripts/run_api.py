@@ -5,13 +5,19 @@ Run via: python scripts/run_api.py
 """
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
 # Ensure 'src' directory is discoverable for imports
-_SRC_DIR = str(Path(__file__).resolve().parent.parent / "src")
+_SRC_DIR = str(_PROJECT_ROOT / "src")
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
+
+if "ARGUS_DATABASE_URL" not in os.environ and not (_PROJECT_ROOT / ".env").exists():
+    os.environ["ARGUS_DATABASE_URL"] = "sqlite:///./data/argus_audit.db"
 
 import uvicorn  # noqa: E402
 

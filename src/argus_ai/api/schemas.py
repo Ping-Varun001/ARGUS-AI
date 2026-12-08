@@ -229,3 +229,70 @@ class PolicyValidationResponse(BaseModel):
     valid: bool
     safeguards_intact: bool
     issues: list[str] = Field(default_factory=list)
+
+
+# =============================================================================
+# Web Application -> Live mitmproxy Gateway Client Relay Schemas
+# =============================================================================
+
+
+class GatewayHealthResponse(BaseModel):
+    """Live availability probe across proxy gateway, analysis API, and destination."""
+
+    gateway_available: bool
+    gateway_host: str
+    gateway_port: int
+    gateway_status: str
+    destination_available: bool
+    destination_host: str
+    destination_port: int
+    analysis_api_status: str = "healthy"
+    failure_policy: str
+    error_detail: str | None = None
+    timestamp_utc: str
+
+
+class GatewaySubmitRequest(BaseModel):
+    """Web application user activity submission routed through the mitmproxy gateway."""
+
+    request_id: str | None = Field(default=None, max_length=128)
+    session_id: str | None = Field(default=None, max_length=64)
+    destination_host: str = Field(default="127.0.0.1", min_length=1, max_length=253)
+    path: str = Field(default="/destination/synthetic", min_length=1, max_length=256)
+    method: str = Field(default="POST")
+    content_type: str = Field(default="application/json", max_length=128)
+    payload: str = Field(default="")
+
+
+class GatewayFileSubmitRequest(BaseModel):
+    """Web application file upload routed as multipart/form-data through mitmproxy."""
+
+    request_id: str | None = Field(default=None, max_length=128)
+    session_id: str | None = Field(default=None, max_length=64)
+    destination_host: str = Field(default="127.0.0.1", min_length=1, max_length=253)
+    filename: str = Field(min_length=1, max_length=255)
+    file_mime_type: str = Field(default="application/octet-stream", max_length=128)
+    content_base64: str = Field(min_length=1)
+
+
+class GatewaySubmitResponse(BaseModel):
+    """Sanitized real-time proxy enforcement outcome and receipt verification."""
+
+    correlation_id: str
+    event_id: str | None = None
+    destination_host: str
+    proxy_http_status: int
+    policy_decision: str | None = None
+    inspection_status: str | None = None
+    enforcement_status: str | None = None
+    risk_score: float | None = None
+    risk_level: str | None = None
+    matched_rule_ids: list[str] = Field(default_factory=list)
+    reason_codes: list[str] = Field(default_factory=list)
+    explanation: str | None = None
+    warning_header: str | None = None
+    destination_receipt_status: str
+    destination_receipt_sha256: str | None = None
+    destination_receipt_bytes: int | None = None
+    gateway_response_detail: dict[str, Any] = Field(default_factory=dict)
+    timestamp_utc: str

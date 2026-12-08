@@ -24,7 +24,12 @@ def main() -> None:
     parser.add_argument(
         "--host", default="127.0.0.1", help="Host interface to bind (default: 127.0.0.1)"
     )
-    parser.add_argument("--port", type=int, default=8081, help="Port to bind (default: 8081)")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=int(os.environ.get("ARGUS_DESTINATION_PORT", "8081")),
+        help="Port to bind (default: 8081)",
+    )
     parser.add_argument("--log-level", default="INFO", help="Logging level (default: INFO)")
     parser.add_argument(
         "--test-mode", action="store_true", default=True, help="Enable test mode for resets"

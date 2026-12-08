@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import type { EventDetail } from '../types';
 import { fetchEventDetail } from '../api/client';
-import { DecisionBadge, EnforcementBadge, InspectionBadge, RiskScoreBadge } from '../components/Badges';
+import {
+  DecisionBadge,
+  EnforcementBadge,
+  InspectionBadge,
+} from '../components/Badges';
 import { SafeText } from '../components/SafeText';
 import { AgentStatusMatrix } from '../components/AgentStatusMatrix';
 import { LoadingSkeleton, ErrorAlert } from '../components/States';
@@ -9,10 +13,9 @@ import {
   ArrowLeft,
   Shield,
   Send,
-  Fingerprint,
-  Info,
+  Globe,
+  FileSearch,
   Clock,
-  Layers,
 } from 'lucide-react';
 
 interface EventDetailPageProps {
@@ -54,10 +57,10 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({ eventId, onBac
       <div className="space-y-4">
         <button
           onClick={onBack}
-          className="inline-flex items-center text-xs text-gray-400 hover:text-white"
+          className="inline-flex items-center text-xs text-[#9b9b9b] hover:text-white"
         >
           <ArrowLeft className="w-4 h-4 mr-1" />
-          Back to Events
+          Back to Event List
         </button>
         <LoadingSkeleton rows={10} />
       </div>
@@ -69,10 +72,10 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({ eventId, onBac
       <div className="space-y-4">
         <button
           onClick={onBack}
-          className="inline-flex items-center text-xs text-gray-400 hover:text-white"
+          className="inline-flex items-center text-xs text-[#9b9b9b] hover:text-white"
         >
           <ArrowLeft className="w-4 h-4 mr-1" />
-          Back to Events
+          Back to Event List
         </button>
         <ErrorAlert message={error || 'Event not found'} onRetry={() => window.location.reload()} />
       </div>
@@ -81,235 +84,311 @@ export const EventDetailPage: React.FC<EventDetailPageProps> = ({ eventId, onBac
 
   const pol = detail.policy_decision;
   const enf = detail.enforcement_result;
+  const findingsCount = detail.findings ? detail.findings.length : 0;
+
+  const riskColor =
+    detail.risk_level === 'critical' || detail.risk_level === 'high'
+      ? 'text-rose-400'
+      : detail.risk_level === 'medium'
+      ? 'text-amber-400'
+      : 'text-emerald-400';
 
   return (
-    <div className="space-y-6" data-testid="event-detail-view">
-      {/* Navigation header */}
-      <div className="flex items-center justify-between">
+    <div className="space-y-5" data-testid="event-detail-view">
+      {/* Top Action Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <button
           onClick={onBack}
-          className="inline-flex items-center text-xs font-semibold text-indigo-400 hover:text-indigo-300 bg-gray-900 border border-gray-800 px-3 py-1.5 rounded transition-colors"
+          className="inline-flex items-center text-xs font-medium text-[#ececec] hover:text-white bg-[#171717] hover:bg-[#212121] border border-white/10 px-3 py-1.5 rounded-lg transition-colors self-start"
         >
           <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
           Back to Event List
         </button>
 
-        <div className="flex items-center space-x-2 text-xs font-mono text-gray-400">
-          <span>Event ID:</span>
-          <span className="text-gray-200 bg-gray-900 px-2 py-0.5 rounded border border-gray-800">
+        <div className="flex items-center flex-wrap gap-2 text-xs text-[#9b9b9b]">
+          <span className="inline-flex items-center bg-[#171717] px-2.5 py-1 rounded-lg border border-white/10 font-mono text-[#ececec]">
             {detail.event_id}
+          </span>
+          <span className="inline-flex items-center bg-[#171717] px-2.5 py-1 rounded-lg border border-white/10 font-mono">
+            <Clock className="w-3 h-3 mr-1.5 text-[#7a7a7a]" />
+            {detail.timestamp_utc ? detail.timestamp_utc.replace('T', ' ').slice(0, 19) + ' UTC' : '—'}
           </span>
         </div>
       </div>
 
-      {/* Hero Summary Card */}
-      <div className="p-5 bg-gray-900 border border-gray-800 rounded-lg shadow-md space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-gray-800 pb-4">
+      {/* Overview Header + 5 KPI Stat Cards */}
+      <div className="bg-[#171717] border border-white/10 rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <div className="flex items-center space-x-2">
-              <span className="text-base font-bold text-gray-100 font-mono">
-                {detail.method} {detail.destination_host}:{detail.destination_port}
+              <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-[#212121] border border-white/10 text-[#ececec]">
+                {detail.method}
               </span>
-              <span className="text-xs font-mono uppercase bg-gray-800 px-2 py-0.5 rounded text-gray-300">
-                {detail.scheme}
-              </span>
+              <h1 className="text-base font-semibold text-[#ececec]">
+                {detail.destination_host}:{detail.destination_port}
+              </h1>
             </div>
-            <p className="text-xs font-mono text-gray-400 mt-1">
-              Path: <SafeText content={detail.sanitized_path} />
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <InspectionBadge status={detail.inspection_status} />
-            <RiskScoreBadge score={detail.risk_score} level={detail.risk_level} />
+            {pol?.explanation && (
+              <p className="text-xs text-[#b4b4b4] mt-1.5 leading-relaxed">
+                {pol.explanation}
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Identifiers and Timestamps Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="p-2.5 bg-gray-950/60 rounded border border-gray-800/80">
-            <span className="text-gray-400 block text-[11px] mb-0.5">Correlation ID</span>
-            <SafeText content={detail.correlation_id} className="text-gray-200 font-mono text-xs" />
+        {/* 5-Card KPI Summary Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="p-3 bg-[#111111] border border-white/10 rounded-xl">
+            <div className="text-[11px] text-[#9b9b9b] mb-1.5">Policy Decision</div>
+            <DecisionBadge decision={pol?.policy_decision} />
           </div>
 
-          <div className="p-2.5 bg-gray-950/60 rounded border border-gray-800/80">
-            <span className="text-gray-400 block text-[11px] mb-0.5">Timestamp (UTC)</span>
-            <span className="text-gray-200 font-mono text-xs flex items-center">
-              <Clock className="w-3.5 h-3.5 mr-1 text-gray-500" />
-              {detail.timestamp_utc ? detail.timestamp_utc.replace('T', ' ').slice(0, 19) : '—'}
-            </span>
+          <div className="p-3 bg-[#111111] border border-white/10 rounded-xl">
+            <div className="text-[11px] text-[#9b9b9b] mb-1.5">Enforcement</div>
+            <EnforcementBadge status={enf?.enforcement_status || detail.enforcement_status} />
           </div>
 
-          <div className="p-2.5 bg-gray-950/60 rounded border border-gray-800/80">
-            <span className="text-gray-400 block text-[11px] mb-0.5">Pseudonymous Session ID</span>
-            {detail.pseudonymous_session_id ? (
-              <span className="font-mono text-xs text-indigo-300 bg-indigo-950/60 border border-indigo-900/60 px-1.5 py-0.5 rounded">
-                {detail.pseudonymous_session_id}
-              </span>
-            ) : (
-              <span className="text-gray-500 italic">None</span>
-            )}
+          <div className="p-3 bg-[#111111] border border-white/10 rounded-xl">
+            <div className="text-[11px] text-[#9b9b9b] mb-1.5">Inspection</div>
+            <InspectionBadge status={detail.inspection_status} />
           </div>
 
-          <div className="p-2.5 bg-gray-950/60 rounded border border-gray-800/80">
-            <span className="text-gray-400 block text-[11px] mb-0.5">Content Info</span>
-            <span className="text-gray-300 font-mono text-xs">
-              {detail.content_type || 'unspecified'} ({detail.content_length} bytes)
-            </span>
+          <div className="p-3 bg-[#111111] border border-white/10 rounded-xl">
+            <div className="text-[11px] text-[#9b9b9b] mb-1">Risk Score</div>
+            <div className={`text-lg font-semibold font-mono ${riskColor}`}>
+              {detail.risk_score !== null && detail.risk_score !== undefined
+                ? detail.risk_score.toFixed(1)
+                : '—'}
+              {detail.risk_level && (
+                <span className="text-xs font-sans font-normal text-[#9b9b9b] ml-1.5 capitalize">
+                  ({detail.risk_level})
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="p-3 bg-[#111111] border border-white/10 rounded-xl">
+            <div className="text-[11px] text-[#9b9b9b] mb-1">Findings</div>
+            <div
+              className={`text-lg font-semibold font-mono ${
+                findingsCount > 0 ? 'text-rose-400' : 'text-emerald-400'
+              }`}
+            >
+              {findingsCount}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Tripartite Invariant Split: Authority vs Observed Enforcement */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Policy Decision Authority Card */}
-        <div className="p-5 bg-gray-900 border border-gray-800 rounded-lg space-y-3">
-          <div className="flex items-center justify-between border-b border-gray-800 pb-2">
+      {/* 2-Column Pipeline Grid (Screenshot 1 Top Style) */}
+      <AgentStatusMatrix agentRuns={detail.agent_runs || []} />
+
+      {/* 3-Column Clean Key-Value Cards (Screenshot 1 Bottom Style) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Card 1: Request Context */}
+        <div className="bg-[#171717] border border-white/10 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
             <div className="flex items-center space-x-2">
-              <Shield className="w-4 h-4 text-indigo-400" />
-              <h3 className="text-sm font-semibold text-gray-200">
+              <Globe className="w-4 h-4 text-[#9b9b9b]" />
+              <h3 className="text-xs font-semibold text-[#ececec]">Request Details</h3>
+            </div>
+            <span className="text-[11px] text-[#7a7a7a] font-mono uppercase">{detail.scheme}</span>
+          </div>
+
+          <div className="divide-y divide-white/5 text-xs">
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Target Port</span>
+              <span className="text-[#ececec] font-mono">{detail.destination_port}</span>
+            </div>
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Path</span>
+              <span className="text-[#ececec] font-mono truncate">
+                <SafeText content={detail.sanitized_path} />
+              </span>
+            </div>
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Content Type</span>
+              <span className="text-[#ececec] font-mono truncate">
+                {detail.content_type || 'unspecified'}
+              </span>
+            </div>
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Payload Size</span>
+              <span className="text-[#ececec] font-mono">{detail.content_length} bytes</span>
+            </div>
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Session ID</span>
+              <span className="text-[#ececec] font-mono truncate">
+                {detail.pseudonymous_session_id || 'None'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Deterministic Policy Authority */}
+        <div className="bg-[#171717] border border-white/10 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+            <div className="flex items-center space-x-2">
+              <Shield className="w-4 h-4 text-[#9b9b9b]" />
+              <h3 className="text-xs font-semibold text-[#ececec]">
                 Deterministic Policy Authority
               </h3>
             </div>
-            <DecisionBadge decision={detail.policy_decision?.policy_decision} />
+            <span className="text-[11px] text-[#7a7a7a] font-mono">
+              v{pol?.policy_version || '1.0.0'}
+            </span>
           </div>
 
-          <div className="space-y-2 text-xs">
-            <div>
-              <span className="text-gray-400 block text-[11px] font-medium">Matched Policy Rules:</span>
+          <div className="divide-y divide-white/5 text-xs">
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Decision</span>
+              <span className="text-[#ececec] font-semibold">
+                {pol?.policy_decision || 'Pending'}
+              </span>
+            </div>
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Analysis Complete</span>
+              <span className="text-[#ececec] font-mono">
+                {pol?.analysis_complete ? 'Yes' : 'No'}
+              </span>
+            </div>
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Risk Tier</span>
+              <span className={`font-medium capitalize ${riskColor}`}>
+                {detail.risk_level || '—'}
+              </span>
+            </div>
+            <div className="py-2 space-y-1.5">
+              <span className="text-[#9b9b9b] block">Matched Rules</span>
               {pol && pol.matched_rule_ids && pol.matched_rule_ids.length > 0 ? (
-                <div className="flex flex-wrap gap-1 mt-1">
+                <div className="flex flex-wrap gap-1">
                   {pol.matched_rule_ids.map((rId) => (
                     <span
                       key={rId}
-                      className="font-mono text-xs text-rose-300 bg-rose-950/60 border border-rose-900/60 px-2 py-0.5 rounded font-semibold"
+                      className="font-mono text-[11px] text-rose-300 bg-rose-500/10 border border-rose-500/25 px-2 py-0.5 rounded"
                     >
                       {rId}
                     </span>
                   ))}
                 </div>
               ) : (
-                <span className="text-gray-500 italic mt-0.5 block">
-                  None (Default rule applied)
-                </span>
+                <span className="text-[#666666] italic">None (Default rule)</span>
               )}
-            </div>
-
-            <div>
-              <span className="text-gray-400 block text-[11px] font-medium mt-2">Explanation Citation:</span>
-              <div className="mt-1 p-2.5 bg-gray-950 border border-gray-800 rounded text-gray-300 text-xs font-sans leading-relaxed">
-                {pol?.explanation || 'No explanation synthesized.'}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] text-gray-500 pt-1 font-mono">
-              <span>Policy Schema: v{pol?.policy_version || '1.0.0'}</span>
-              <span>Analysis Complete: {pol?.analysis_complete ? 'Yes' : 'No'}</span>
             </div>
           </div>
         </div>
 
-        {/* Observed Network Enforcement Card */}
-        <div className="p-5 bg-gray-900 border border-gray-800 rounded-lg space-y-3">
-          <div className="flex items-center justify-between border-b border-gray-800 pb-2">
+        {/* Card 3: Observed Network Enforcement */}
+        <div className="bg-[#171717] border border-white/10 rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
             <div className="flex items-center space-x-2">
               <Send className="w-4 h-4 text-emerald-400" />
-              <h3 className="text-sm font-semibold text-gray-200">
+              <h3 className="text-xs font-semibold text-[#ececec]">
                 Observed Network Enforcement
               </h3>
             </div>
-            <EnforcementBadge status={enf?.enforcement_status || detail.enforcement_status} />
+            <span className="text-[11px] text-emerald-400 font-medium">
+              {enf?.verified ? 'Verified' : 'Recorded'}
+            </span>
           </div>
 
-          <div className="space-y-3 text-xs">
-            <div className="p-2.5 bg-gray-950/70 border border-gray-800/80 rounded flex items-start space-x-2">
-              <Info className="w-4 h-4 text-indigo-400 mt-0.5 flex-shrink-0" />
-              <p className="text-gray-300 text-xs leading-relaxed">
-                <strong>Enforcement Invariant:</strong> Forwarding is proven only when the destination receipt log records the Request ID. Blocking is proven only when the destination receipt confirms absence after positive reachability verification.
-              </p>
+          <div className="divide-y divide-white/5 text-xs">
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Outcome</span>
+              <span className="text-[#ececec] font-mono">
+                {enf?.enforcement_status || detail.enforcement_status || '—'}
+              </span>
             </div>
-
-            <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
-              <div className="p-2 bg-gray-950 rounded border border-gray-800/60">
-                <span className="text-gray-500 block">Executed At</span>
-                <span className="text-gray-300">
-                  {enf?.executed_at ? enf.executed_at.replace('T', ' ').slice(0, 19) : '—'}
-                </span>
-              </div>
-              <div className="p-2 bg-gray-950 rounded border border-gray-800/60">
-                <span className="text-gray-500 block">Independent Verification</span>
-                <span className="text-emerald-400 font-semibold">
-                  {enf?.verified ? 'Verified by Receipt' : 'Recorded'}
-                </span>
-              </div>
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Verification</span>
+              <span className="text-emerald-400 font-medium">
+                {enf?.verified ? 'Verified by Receipt' : 'Recorded'}
+              </span>
             </div>
-
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Executed At</span>
+              <span className="text-[#ececec] font-mono">
+                {enf?.executed_at ? enf.executed_at.replace('T', ' ').slice(0, 19) : '—'}
+              </span>
+            </div>
+            <div className="py-2 flex items-center justify-between gap-2">
+              <span className="text-[#9b9b9b]">Correlation ID</span>
+              <span className="text-[#ececec] font-mono truncate">
+                <SafeText content={detail.correlation_id} />
+              </span>
+            </div>
             {enf?.error_detail && (
-              <div className="p-2 bg-rose-950/40 border border-rose-900/60 rounded text-rose-300 text-xs font-mono">
-                Error Detail: {enf.error_detail}
+              <div className="py-2 text-rose-300 font-mono text-[11px]">
+                Error: {enf.error_detail}
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* 5-Stage Multi-Agent Pipeline Execution */}
-      <div className="space-y-2">
-        <div className="flex items-center space-x-2 text-sm font-semibold text-gray-200">
-          <Layers className="w-4 h-4 text-indigo-400" />
-          <span>Multi-Agent Analysis Execution</span>
-        </div>
-        <AgentStatusMatrix agentRuns={detail.agent_runs || []} />
-      </div>
-
-      {/* Structured Findings & Evidence */}
-      <div className="space-y-2">
-        <div className="flex items-center space-x-2 text-sm font-semibold text-gray-200">
-          <Fingerprint className="w-4 h-4 text-indigo-400" />
-          <span>Structured Findings ({detail.findings ? detail.findings.length : 0})</span>
+      {/* Findings & Evidence Cards (Screenshot 2 Style) */}
+      <div className="bg-[#171717] border border-white/10 rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <FileSearch className="w-4 h-4 text-[#9b9b9b]" />
+            <h3 className="text-sm font-semibold text-[#ececec]">
+              Detection Findings ({findingsCount})
+            </h3>
+          </div>
+          <span className="text-xs text-[#9b9b9b]">
+            {findingsCount === 0 ? 'Clean' : 'Redacted excerpts only'}
+          </span>
         </div>
 
         {!detail.findings || detail.findings.length === 0 ? (
-          <div className="p-4 bg-gray-900/40 border border-gray-800 rounded-lg text-xs text-gray-500 text-center italic">
-            No threat or policy findings detected for this event.
+          <div className="p-6 bg-[#111111] border border-white/10 rounded-xl text-xs text-[#7a7a7a] text-center">
+            No policy or sensitive-content findings detected for this request.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-2.5">
+          <div className="space-y-3">
             {detail.findings.map((f, i) => (
               <div
                 key={i}
                 data-testid={`finding-${f.rule_id}`}
-                className="p-3.5 bg-gray-900 border border-gray-800 rounded-lg space-y-2"
+                className="p-4 bg-[#111111] border border-white/10 rounded-xl space-y-3"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <span className="font-mono text-xs font-bold text-rose-300 bg-rose-950/60 border border-rose-800/60 px-2 py-0.5 rounded">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <span className="font-mono text-xs font-semibold text-[#ececec] bg-[#212121] border border-white/10 px-2 py-0.5 rounded">
                       {f.rule_id}
                     </span>
-                    <span className="text-xs text-gray-300 font-medium">
-                      Category: <span className="font-mono text-indigo-300">{f.category}</span>
+                    <span className="text-xs font-medium text-[#ececec] capitalize">
+                      {f.category.replace(/_/g, ' ')}
+                    </span>
+                    <span className="text-[11px] text-[#7a7a7a]">
+                      via {f.detector_name} (v{f.detector_version})
                     </span>
                   </div>
-                  <div className="flex items-center space-x-2 text-xs font-mono">
-                    <span className="text-gray-400">Confidence: {(f.confidence * 100).toFixed(0)}%</span>
-                    <span className="uppercase text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-800 text-gray-300">
+
+                  <div className="flex items-center space-x-2.5 text-xs">
+                    <span className="text-[#9b9b9b] font-mono">
+                      {(f.confidence * 100).toFixed(0)}% confidence
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/25 capitalize">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
                       {f.severity}
                     </span>
                   </div>
                 </div>
 
                 {f.redacted_evidence && (
-                  <div className="mt-1 p-2 bg-gray-950 border border-gray-800 rounded">
-                    <span className="text-[10px] text-gray-500 uppercase tracking-wider block mb-0.5">
-                      Redacted Evidence
-                    </span>
-                    <SafeText content={f.redacted_evidence} isSecretOrEvidence={true} />
+                  <div className="bg-[#0a0a0a] border border-white/10 rounded-lg overflow-hidden">
+                    <div className="px-3 py-1.5 bg-[#141414] border-b border-white/5 flex items-center justify-between text-[11px] text-[#9b9b9b]">
+                      <span>Redacted Evidence</span>
+                      <span className="font-mono text-[10px] text-[#7a7a7a]">
+                        Sensitive data masked
+                      </span>
+                    </div>
+                    <div className="p-3">
+                      <SafeText content={f.redacted_evidence} isSecretOrEvidence={true} />
+                    </div>
                   </div>
                 )}
-
-                <div className="text-[10px] text-gray-500 font-mono flex items-center justify-between">
-                  <span>Detector: {f.detector_name} (v{f.detector_version})</span>
-                </div>
               </div>
             ))}
           </div>

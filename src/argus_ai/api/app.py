@@ -9,12 +9,17 @@ Exposes:
 - POST /api/v1/admin/import-enforcement-log: Imports JSONL enforcement log into database.
 """
 
+import asyncio
+import base64
 import json
 import logging
+import re
+import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
+import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -36,6 +41,10 @@ from argus_ai.api.schemas import (
     EventQueryResponse,
     EventSummaryResponse,
     FindingDetail,
+    GatewayFileSubmitRequest,
+    GatewayHealthResponse,
+    GatewaySubmitRequest,
+    GatewaySubmitResponse,
     PolicyActivateRequest,
     PolicyAuditLogListResponse,
     PolicyAuditLogResponse,
@@ -68,6 +77,39 @@ from argus_ai.policy.schema import (
 )
 
 logger = logging.getLogger("argus_ai.api")
+_HOSTNAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9.-]{0,251}[a-zA-Z0-9]?$")
+
+
+async def _probe_http_health(url: str) -> tuple[bool, str | None]:
+    """Probe an HTTP health endpoint with a short bounded timeout."""
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(0.6)) as client:
+            resp = await client.get(url)
+        if resp.status_code == 200:
+            return True, None
+        return False, f"HTTP {resp.status_code}"
+    except Exception as exc:
+        return False, type(exc).__name__
+
+
+def _validate_gateway_target(destination_host: str, path: str) -> tuple[str, str]:
+    """Validate and normalize target host and path to prevent SSRF or URL injection."""
+    clean_host = destination_host.strip().lower()
+    if not _HOSTNAME_RE.match(clean_host) or ".." in clean_host:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid destination_host format.",
+        )
+
+    clean_path = path.strip()
+    if not clean_path.startswith("/"):
+        clean_path = "/" + clean_path
+    if not (clean_path.startswith("/destination/") or clean_path.startswith("/static/")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Gateway target path must begin with '/destination/' or '/static/'.",
+        )
+    return clean_host, clean_path
 API_KEY_HEADER = "X-ARGUS-API-Key"
 ADMIN_KEY_HEADER = "X-ARGUS-Admin-Key"
 ADMIN_ROLE_HEADER = "X-ARGUS-Admin-Role"
@@ -891,6 +933,242 @@ def create_analysis_app(
             issues=[],
         )
 
+    async def _dispatch_via_gateway(
+        *,
+        db: Session | None,
+        request_id: str | None,
+        session_id: str | None,
+        destination_host: str,
+        path: str,
+        method: str,
+        headers: dict[str, str],
+        content: bytes | None = None,
+        files: dict[str, Any] | None = None,
+    ) -> GatewaySubmitResponse:
+        """Send an HTTP request from a web client strictly through the mitmproxy gateway."""
+        clean_host, clean_path = _validate_gateway_target(destination_host, path)
+        clean_method = method.strip().upper()
+        if clean_method not in ("GET", "POST"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Gateway submission method must be GET or POST.",
+            )
+
+        correlation_id = (
+            request_id.strip()
+            if request_id and request_id.strip()
+            else f"web-{uuid.uuid4().hex[:10]}"
+        )
+        proxy_url = f"http://{cfg.proxy_host}:{cfg.proxy_port}"
+        target_url = f"http://{clean_host}:{cfg.destination_port}{clean_path}"
+
+        req_headers = dict(headers)
+        req_headers[cfg.request_id_header] = correlation_id
+        if session_id and session_id.strip():
+            req_headers[cfg.session_id_header] = session_id.strip()
+        if clean_host not in ("127.0.0.1", "localhost"):
+            req_headers["X-ARGUS-Route-Simulator"] = "true"
+
+        timeout = httpx.Timeout(max(cfg.analysis_timeout_seconds + 3.0, 10.0))
+        try:
+            async with httpx.AsyncClient(proxy=proxy_url, timeout=timeout) as client:
+                if files is not None:
+                    proxy_resp = await client.post(
+                        target_url, headers=req_headers, files=files
+                    )
+                elif clean_method == "GET":
+                    proxy_resp = await client.get(target_url, headers=req_headers)
+                else:
+                    proxy_resp = await client.post(
+                        target_url, headers=req_headers, content=content or b""
+                    )
+        except (
+            httpx.ConnectError,
+            httpx.ProxyError,
+            httpx.ConnectTimeout,
+            httpx.TimeoutException,
+        ) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    f"ARGUS mitmproxy Gateway at {proxy_url} is unavailable "
+                    f"({type(exc).__name__}). Ensure the proxy gateway process is running."
+                ),
+            ) from exc
+
+        proxy_json: dict[str, Any] = {}
+        try:
+            parsed_body = proxy_resp.json()
+            if isinstance(parsed_body, dict):
+                proxy_json = parsed_body
+        except Exception:
+            proxy_json = {}
+
+        # Verify independent Destination Simulator receipt log
+        receipt_status = "unknown"
+        receipt_sha256: str | None = None
+        receipt_bytes: int | None = None
+        receipt_url = (
+            f"http://{cfg.destination_host}:{cfg.destination_port}"
+            f"/destination/receipts/{correlation_id}"
+        )
+        try:
+            async with httpx.AsyncClient(timeout=httpx.Timeout(1.5)) as dest_client:
+                rec_resp = await dest_client.get(receipt_url)
+            if rec_resp.status_code == 200:
+                rec_data = rec_resp.json()
+                receipt_status = "received"
+                receipt_sha256 = rec_data.get("payload_sha256")
+                receipt_bytes = rec_data.get("payload_size_bytes")
+            elif rec_resp.status_code == 404:
+                receipt_status = "confirmed_absent"
+            else:
+                receipt_status = f"http_{rec_resp.status_code}"
+        except Exception:
+            receipt_status = "destination_unreachable"
+
+        # Query persisted audit record for authoritative tripartite statuses
+        event_id: str | None = None
+        policy_decision: str | None = proxy_json.get("policy_decision")
+        inspection_status: str | None = None
+        enforcement_status: str | None = None
+        risk_score: float | None = None
+        risk_level: str | None = None
+        matched_rule_ids: list[str] = list(proxy_json.get("rule_ids") or [])
+        reason_codes: list[str] = list(proxy_json.get("reason_codes") or [])
+        explanation: str | None = proxy_json.get("detail")
+
+        if db is not None:
+            try:
+                repo = EventRepository(db, settings=cfg)
+                ev = repo.get_event_by_correlation_id(correlation_id)
+                if ev is not None:
+                    event_id = ev.event_id
+                    inspection_status = ev.inspection_status
+                    if ev.policy_decision:
+                        policy_decision = ev.policy_decision.policy_decision
+                        risk_score = ev.policy_decision.risk_score
+                        risk_level = ev.policy_decision.risk_level
+                        matched_rule_ids = list(ev.policy_decision.matched_rule_ids or [])
+                        reason_codes = list(ev.policy_decision.reason_codes or [])
+                        explanation = ev.policy_decision.explanation
+                    if ev.enforcement_result:
+                        enforcement_status = ev.enforcement_result.enforcement_status
+            except Exception as db_exc:
+                logger.warning("Could not fetch audit detail for %s: %s", correlation_id, db_exc)
+
+        if policy_decision is None and proxy_resp.status_code == 200:
+            policy_decision = (
+                "WARN" if "X-ARGUS-Warning" in proxy_resp.headers else "ALLOW"
+            )
+        if enforcement_status is None:
+            if proxy_resp.status_code == 200:
+                enforcement_status = (
+                    "forwarded_with_warning"
+                    if "X-ARGUS-Warning" in proxy_resp.headers
+                    else "forwarded"
+                )
+            elif proxy_resp.status_code in (403, 503):
+                enforcement_status = "blocked"
+
+        return GatewaySubmitResponse(
+            correlation_id=correlation_id,
+            event_id=event_id,
+            destination_host=clean_host,
+            proxy_http_status=proxy_resp.status_code,
+            policy_decision=policy_decision,
+            inspection_status=inspection_status,
+            enforcement_status=enforcement_status,
+            risk_score=risk_score,
+            risk_level=risk_level,
+            matched_rule_ids=matched_rule_ids,
+            reason_codes=reason_codes,
+            explanation=explanation,
+            warning_header=proxy_resp.headers.get("X-ARGUS-Warning"),
+            destination_receipt_status=receipt_status,
+            destination_receipt_sha256=receipt_sha256,
+            destination_receipt_bytes=receipt_bytes,
+            gateway_response_detail=proxy_json,
+            timestamp_utc=datetime.now(UTC).isoformat(),
+        )
+
+    @app.get(
+        "/api/v1/gateway/health",
+        response_model=GatewayHealthResponse,
+        tags=["Gateway"],
+    )
+    async def get_gateway_health() -> GatewayHealthResponse:
+        """Check live availability of mitmproxy gateway and destination simulator."""
+        gw_url = f"http://{cfg.proxy_host}:{cfg.proxy_port}/gateway/health"
+        dest_url = f"http://{cfg.destination_host}:{cfg.destination_port}/destination/health"
+        (gw_ok, gw_err), (dest_ok, _) = await asyncio.gather(
+            _probe_http_health(gw_url),
+            _probe_http_health(dest_url),
+        )
+        return GatewayHealthResponse(
+            gateway_available=gw_ok,
+            gateway_host=cfg.proxy_host,
+            gateway_port=cfg.proxy_port,
+            gateway_status="healthy" if gw_ok else "unavailable",
+            destination_available=dest_ok,
+            destination_host=cfg.destination_host,
+            destination_port=cfg.destination_port,
+            analysis_api_status="healthy",
+            failure_policy=cfg.failure_policy,
+            error_detail=gw_err,
+            timestamp_utc=datetime.now(UTC).isoformat(),
+        )
+
+    @app.post(
+        "/api/v1/gateway/submit",
+        response_model=GatewaySubmitResponse,
+        tags=["Gateway"],
+    )
+    async def submit_gateway_activity(
+        req: GatewaySubmitRequest,
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> GatewaySubmitResponse:
+        """Submit real-time user activity from the web UI through the mitmproxy gateway."""
+        return await _dispatch_via_gateway(
+            db=db,
+            request_id=req.request_id,
+            session_id=req.session_id,
+            destination_host=req.destination_host,
+            path=req.path,
+            method=req.method,
+            headers={"Content-Type": req.content_type},
+            content=req.payload.encode("utf-8"),
+        )
+
+    @app.post(
+        "/api/v1/gateway/submit-file",
+        response_model=GatewaySubmitResponse,
+        tags=["Gateway"],
+    )
+    async def submit_gateway_file(
+        req: GatewayFileSubmitRequest,
+        db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
+    ) -> GatewaySubmitResponse:
+        """Submit a real-time file upload (PDF/DOCX/TXT) through the mitmproxy gateway."""
+        try:
+            file_bytes = base64.b64decode(req.content_base64, validate=True)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid base64 file content.",
+            ) from exc
+
+        return await _dispatch_via_gateway(
+            db=db,
+            request_id=req.request_id,
+            session_id=req.session_id,
+            destination_host=req.destination_host,
+            path="/destination/synthetic",
+            method="POST",
+            headers={},
+            files={"file": (req.filename, file_bytes, req.file_mime_type)},
+        )
+
     @app.get(
         "/api/v1/admin/status",
         tags=["Administration"],
@@ -899,7 +1177,7 @@ def create_analysis_app(
     async def get_system_status(
         db: Annotated[Session, Depends(get_db_session)] = None,  # type: ignore
     ) -> dict[str, Any]:
-        """System status including DB health, pipeline registration, and environment info."""
+        """System status including DB health, gateway reachability, and pipeline readiness."""
         event_count = 0
         if db is not None:
             try:
@@ -908,12 +1186,24 @@ def create_analysis_app(
             except Exception:
                 event_count = 0
 
+        gw_url = f"http://{cfg.proxy_host}:{cfg.proxy_port}/gateway/health"
+        dest_url = f"http://{cfg.destination_host}:{cfg.destination_port}/destination/health"
+        (gw_ok, _), (dest_ok, _) = await asyncio.gather(
+            _probe_http_health(gw_url),
+            _probe_http_health(dest_url),
+        )
+
         return {
             "status": "operational",
             "environment": cfg.environment,
             "database_connected": db is not None,
             "audit_db_enabled": cfg.audit_db_enabled,
             "total_persisted_events": event_count,
+            "gateway_available": gw_ok,
+            "gateway_host": cfg.proxy_host,
+            "gateway_port": cfg.proxy_port,
+            "destination_available": dest_ok,
+            "destination_port": cfg.destination_port,
             "registered_agents_count": orch.registry.registered_count,
             "registered_agents": [
                 {

@@ -6,16 +6,16 @@ export const LoadingSkeleton: React.FC<{ rows?: number }> = ({ rows = 5 }) => {
     <div
       role="status"
       aria-label="Loading audit records"
-      className="space-y-3 p-4 bg-gray-900/40 border border-gray-800 rounded-lg animate-pulse"
+      className="space-y-3 p-4 bg-[#171717] border border-white/10 rounded-xl animate-pulse"
     >
-      <div className="h-4 bg-gray-800 rounded w-1/4 mb-4"></div>
+      <div className="h-4 bg-[#2a2a2a] rounded w-1/4 mb-4"></div>
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="flex space-x-4 py-2 border-b border-gray-800/40 last:border-b-0">
-          <div className="h-3 bg-gray-800 rounded w-1/6"></div>
-          <div className="h-3 bg-gray-800 rounded w-2/6"></div>
-          <div className="h-3 bg-gray-800 rounded w-1/6"></div>
-          <div className="h-3 bg-gray-800 rounded w-1/6"></div>
-          <div className="h-3 bg-gray-800 rounded w-1/6"></div>
+        <div key={i} className="flex space-x-4 py-2 border-b border-white/5 last:border-b-0">
+          <div className="h-3 bg-[#2a2a2a] rounded w-1/6"></div>
+          <div className="h-3 bg-[#2a2a2a] rounded w-2/6"></div>
+          <div className="h-3 bg-[#2a2a2a] rounded w-1/6"></div>
+          <div className="h-3 bg-[#2a2a2a] rounded w-1/6"></div>
+          <div className="h-3 bg-[#2a2a2a] rounded w-1/6"></div>
         </div>
       ))}
       <span className="sr-only">Loading...</span>
@@ -36,15 +36,15 @@ export const EmptyState: React.FC<{
     <div
       role="region"
       aria-label="Empty state"
-      className="text-center py-12 px-4 border border-dashed border-gray-800 rounded-lg bg-gray-900/30"
+      className="text-center py-12 px-4 border border-dashed border-white/10 rounded-xl bg-[#171717]"
     >
-      <Inbox className="w-12 h-12 text-gray-600 mx-auto mb-3" />
-      <h3 className="text-base font-semibold text-gray-200 mb-1">{title}</h3>
-      <p className="text-xs text-gray-400 max-w-md mx-auto mb-4">{message}</p>
+      <Inbox className="w-10 h-10 text-[#666666] mx-auto mb-3" />
+      <h3 className="text-base font-semibold text-[#ececec] mb-1">{title}</h3>
+      <p className="text-xs text-[#9b9b9b] max-w-md mx-auto mb-4">{message}</p>
       {onRefresh && (
         <button
           onClick={onRefresh}
-          className="inline-flex items-center px-3 py-1.5 rounded-md text-xs font-medium bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition-colors"
+          className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium bg-[#212121] hover:bg-[#2a2a2a] text-[#ececec] border border-white/10 transition-colors"
         >
           <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
           Refresh
